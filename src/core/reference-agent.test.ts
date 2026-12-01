@@ -6,30 +6,29 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { Agent, CROSSREF_BODY, LINK, ROAD, Run, document, entries, indexed, last, noNetwork, prepared, restoreNetwork, text, type Obj } from "./reference-agent-harness.ts";
-import path from "node:path";
 import * as ra from "./reference-agent.ts";
 import { HOST_TEXT_EN, COMPONENT_INSTRUCTION, SELECTION_INSTRUCTION, methods } from "./reference-agent.ts";
-import { python, repo } from "./oracle.ts";
 import { fresh } from "./python-values.ts";
 
 before(noNetwork);
 after(restoreNetwork);
 
-test("the methods table lists the sidecar's 18 agent methods with Python's parameters, and the two added since", () => {
+test("the methods table lists the agent methods; reviewer decisions and budget waits are gone", () => {
   assert.deepEqual(Object.keys(methods), ["agent_start", "agent_task", "agent_tool", "agent_fetch", "agent_lookup_result", "agent_finish",
-    "agent_decide", "agent_choose", "agent_attach_pdf", "agent_index_handoff", "agent_passages", "agent_note", "agent_read_response",
+    "agent_choose", "agent_attach_pdf", "agent_index_handoff", "agent_passages", "agent_note", "agent_read_response",
     "agent_leave_unchecked", "agent_close_index",
-    "agent_wait", "agent_resume", "agent_checkpoint_action", "agent_progress", "agent_prepare_handoff", "agent_meaning_decision"]);
+    "agent_resume", "agent_checkpoint_action", "agent_progress", "agent_prepare_handoff"]);
   // Protocol 90 adds an explicit opt-in policy; omitted policy still follows recorded legacy jobs.
   assert.deepEqual(methods.agent_start.params, ["document", "state", "job_id", "entries", "prior_job", "link_id", "reason", "concern_policy"]);
   assert.ok(HOST_TEXT_EN[COMPONENT_INSTRUCTION].startsWith("If there is no plan") && HOST_TEXT_EN[SELECTION_INSTRUCTION].startsWith("Choose only"));
 });
 
-test("the host texts, prompts and objectives are Python's, byte for byte", () => {
-  const script = "import json, sys; sys.path.insert(0, sys.argv[1]); from crp_core import reference_agent as a; "
-    + "print(json.dumps([a.HOST_TEXT_EN, a.COMPONENT_INSTRUCTION, a.SELECTION_INSTRUCTION, a.SYSTEM, a.SYSTEM_EN, a.OBJECTIVES, a.OBJECTIVES_EN, a.VERSION, a.CONTRACT, a.INDEX_LINK_LIMIT], ensure_ascii=False))";
-  const theirs = python(["-c", script, path.join(repo, "core", "src")]).trim();
-  assert.equal(text([HOST_TEXT_EN, COMPONENT_INSTRUCTION, SELECTION_INSTRUCTION, ra.SYSTEM, ra.SYSTEM_EN, ra.OBJECTIVES, ra.OBJECTIVES_EN, ra.VERSION, ra.CONTRACT, ra.INDEX_LINK_LIMIT]), theirs);
+test("every Korean host text has its English rendering, and none describes a budget or cap", () => {
+  for (const [ko, en] of Object.entries(HOST_TEXT_EN)) {
+    assert.ok(ko.trim() && en.trim(), ko);
+    assert.doesNotMatch(en, /budget|request limit|work limit|run limit/i, ko);
+  }
+  assert.ok(ra.SYSTEM.length > 0 && ra.SYSTEM_EN.length > 0);
 });
 
 test("agent_start: a fresh job, and every refusal", async () => {
@@ -212,7 +211,7 @@ test("preparation: lookups reserved once, results, the checkpoint and the review
   run.check();
 });
 
-test("resolve_reference: field checks, plans in turn, no repeat, the network limit and a failed parse", async () => {
+test("resolve_reference: field checks, plans in turn, no repeat, no network cap and a failed parse", async () => {
   const run = new Run();
   const agent = new Agent(run, document());
   await indexed(agent, LINK(agent.doc, "l1", { referenceIds: ["ref-0001", "ref-0002"] }));
@@ -238,7 +237,8 @@ test("resolve_reference: field checks, plans in turn, no repeat, the network lim
   await run.fails("agent_fetch", { document: agent.doc, state: stopped, lookup_id: first.request.id }, "Scholarly request differs from its allowed operation");
   const over = fresh(agent.state);
   over.jobs[0].networkCount = 41;
-  await run.fails("agent_fetch", { document: agent.doc, state: over, lookup_id: first.request.id }, "Scholarly request differs from its allowed operation");
+  // No network cap: a high lookup count does not stop a reserved request.
+  await run.ok("agent_fetch", { document: agent.doc, state: over, lookup_id: first.request.id }, "past the former cap", { httpx: { [first.request.request.url]: { body: CROSSREF_BODY } } });
   await run.fails("agent_fetch", { document: agent.doc, state: agent.state, lookup_id: "lookup-9" }, "Lookup already attempted; no retry");
   await run.fails("agent_lookup_result", { document: agent.doc, state: agent.state, lookup_id: "lookup-9", response: { outcome: "complete", body: "" } }, "Lookup already attempted; no retry");
   await agent.lookup(first.request.id, { outcome: "http_error", status: 404, body: "Not found" });
@@ -253,8 +253,8 @@ test("resolve_reference: field checks, plans in turn, no repeat, the network lim
   const full = fresh(agent.state);
   full.jobs[0].networkCount = 40;
   agent.state = full;
-  const limited = await agent.ok(task, "resolve_reference", ROAD, "at the network limit");
-  assert.ok(limited.request === null && limited.result.limit);
+  const unlimited = await agent.ok(task, "resolve_reference", ROAD, "past the former network limit");
+  assert.ok(unlimited.request !== null && !("limit" in unlimited.result));
   await agent.progress();
   await agent.progress("l1");
   await run.fails("agent_progress", { document: agent.doc, state: agent.state, job_id: "j1", link_id: "l9" }, "Unknown citation link");

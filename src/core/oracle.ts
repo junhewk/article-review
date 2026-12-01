@@ -121,6 +121,7 @@ const MIGRATIONS: Migration[] = [
     .replaceAll("closed-review-scholarly/1", "articlereviewer/0.1").replaceAll("closed-review (approved metadata)", "articlereviewer/0.1 (metadata lookup)") },
   { why: "no host execution policy (correction allowance, reserved or funded requests) and no unit budgets",
     drop: ["execution", "unitBudgetPolicy"] },
+  { why: "no cap on scholarly lookups", drop: ["networkRemaining"] },
 ];
 const DROPPED = new Set(MIGRATIONS.flatMap(m => m.drop ?? []));
 const migrateText = (text: string) => MIGRATIONS.reduce((t, m) => m.text ? m.text(t) : t, text);

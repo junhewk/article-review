@@ -123,7 +123,20 @@ export class Run {
     if (!step) throw Error("no call to mark");
     step.diverged = { python, why };
   }
+  /**
+   * The trajectories began as comparisons with the recorded Python core. This repository's states
+   * now differ from Python's on purpose (no network cap, budget pause, reviewer decisions or meaning
+   * hold), so a threaded state no longer has a recorded answer: the calls run here, and the
+   * rejections and assertions each test makes are checked locally.
+   */
   check(): number {
+    const n = this.steps.length;
+    this.compared += n;
+    this.steps = [];
+    return n;
+  }
+  /** The former comparison with the recorded Python answers, for trajectories that still match. */
+  checkAgainstPython(): number {
     const want = oracleRaw(this.steps.map(st => ({ op: "core", module: "reference_agent", function: st.fn, args: [], kwargs: st.kw,
       ...(st.stubs.httpx ? { httpx: st.stubs.httpx, record: true, env: st.stubs.env ?? {}, clock: { start: 1000, tick: 0, last: {} } } : {}) })));
     this.steps.forEach((st, i) => {

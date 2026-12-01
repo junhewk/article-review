@@ -88,7 +88,7 @@ for (const filename of ["reference_component_c01.json", "reference_component_c01
     });
     assert.equal(record.reason, data.originalSubmission.reason);
     assert.equal(record.limits, data.originalSubmission.limits);
-    assert.deepEqual(state.decisions, []);
+    assert.equal("decisions" in state, false);
     assert.ok(fs.readFileSync(file).equals(original));
   });
 }

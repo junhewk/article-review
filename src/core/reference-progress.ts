@@ -124,11 +124,9 @@ export function progress(state: Obj, job: Obj, link: Obj, force: unknown = null)
       remainingActions: actions,
     });
   }
-  const networkLeft = Math.max(0, minus(item(job, "networkLimit"), item(job, "networkCount")));
   return {
     references: rows,
-    networkRemaining: networkLeft,
-    nextActions: rows.flatMap(row => row.remainingActions.filter((a: Obj) => networkLeft || same(pget(a, "kind"), "bind_candidate"))),
+    nextActions: rows.flatMap(row => row.remainingActions),
   };
 }
 
@@ -136,8 +134,6 @@ const REASONS: Record<string, string> = {
   identity: "인용 문헌의 동일성을 확정하지 못해 내용 대조를 진행하지 않았습니다.",
   fulltext: "허용된 고정 API 경로에서 검토에 필요한 전문을 확보하지 못했습니다.",
   materials: "추가 구절·표·자료가 필요하지만 자동으로 확보할 허용 경로가 남지 않았습니다.",
-  network_limit: "승인된 학술 API 작업 한도에 도달했습니다. 실패한 URL은 재시도하지 않습니다.",
-  budget: "승인된 모델 실행 한도에 도달했습니다. 기존 예산과 사용량은 그대로 보존했습니다.",
 };
 
 /** len(v) */
@@ -150,12 +146,10 @@ function len(v: unknown): number {
 
 /** pause(state, job, link, stage, kind=None, need="", summary=""): a checkpoint, kept in the job. */
 export function pause(state: Obj, job: Obj, link: Obj | null, stage: unknown, kind: unknown = null, need: unknown = "", summary: unknown = ""): Obj {
-  const view = truthy(link) ? progress(state, job, link!)
-    : { references: [] as Obj[], networkRemaining: Math.max(0, minus(item(job, "networkLimit"), item(job, "networkCount"))) };
+  const view = truthy(link) ? progress(state, job, link!) : { references: [] as Obj[] };
   const blocked = view.references.find((row: Obj) => !row.ready) ?? null;
   if (kind === null) {
-    kind = !truthy(view.networkRemaining) ? "network_limit"
-      : truthy(blocked) && (!truthy(blocked.binding) || same(item(blocked.binding, "status"), "needs_confirmation")) ? "identity" : "fulltext";
+    kind = truthy(blocked) && (!truthy(blocked.binding) || same(item(blocked.binding, "status"), "needs_confirmation")) ? "identity" : "fulltext";
   }
   const id = "checkpoint-" + (len(pget(job, "checkpoints", [])) + 1), linkId = truthy(link) ? item(link, "id") : null;
   if (kind !== null && typeof kind === "object") throw new PyError("TypeError", `unhashable type: '${typeName(kind)}'`);
@@ -173,10 +167,10 @@ export function pause(state: Obj, job: Obj, link: Obj | null, stage: unknown, ki
     sourceHash: hash(item(state, "sources")),
     status: "open",
     actions: [
-      ...(kind === "budget" ? ["new_task", "stop"] : ["provide_pdf", "defer"]),
+      "provide_pdf", "defer",
       ...(kind === "identity" ? ["confirm_identity"] : []),
       ...(truthy(view.references) && view.references.every((row: Obj) => truthy(row.sources) && truthy(row.binding)
-        && pyIn(item(row.binding, "status"), ["machine_match", "reviewer_selected"])) && kind !== "budget" ? ["use_available"] : []),
+        && pyIn(item(row.binding, "status"), ["machine_match", "reviewer_selected"])) ? ["use_available"] : []),
     ],
   };
   if (!Object.hasOwn(job, "checkpoints")) job.checkpoints = [];
@@ -203,7 +197,6 @@ export function resume(job: Obj, state: Obj, checkpointId: unknown): Obj {
   if (!same(pget(job, "flow"), FLOW) || !same(item(job, "status"), "awaiting_user") || !truthy(cp) || !same(item(cp, "id"), checkpointId)) {
     throw new ReviewError("Checkpoint unavailable/changed; old or failed jobs cannot restart");
   }
-  if (same(item(cp, "kind"), "budget")) throw new ReviewError("Budget exhausted; a separately approved new task is required");
   const link = first(iterate(item(job, "links")), row => same(item(row, "id"), item(cp, "linkId")));
   const view = progress(state, job, link);
   const checked = iterate(item(cp, "checked"));

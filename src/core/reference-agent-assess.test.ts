@@ -1,12 +1,13 @@
 /**
  * Stage 6b against the Python core: reference_agent's comparison phase (frozen claim components,
  * reading, receipts, assessments, material requests, raw replies) and the reviewer's actions
- * (decisions, choices, PDFs, notes, checkpoints, budget waits, finishing, reconsideration).
+ * (choices, PDFs, notes, checkpoints, finishing, reconsideration).
  */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { Agent, CROSSREF_BODY, DIMENSION_KINDS, LINK, Run, assessment, componentPlan, document, entries, indexed, prepared, noNetwork, restoreNetwork, type Obj } from "./reference-agent-harness.ts";
 import { fresh } from "./python-values.ts";
+import { methods } from "./reference-agent.ts";
 
 before(noNetwork);
 after(restoreNetwork);
@@ -299,7 +300,7 @@ test("raw replies: catalogued, authorized by the task, read by code point, and e
   run.check();
 });
 
-test("reviewer decisions, choices, notes, PDFs, budget waits, finishing and a reconsideration", async () => {
+test("choices, notes, PDFs, finishing and a reconsideration", async () => {
   const run = new Run();
   const agent = new Agent(run, document());
   await prepared(agent);
@@ -307,38 +308,20 @@ test("reviewer decisions, choices, notes, PDFs, budget waits, finishing and a re
   await agent.ok(task, "read_reference", { sourceId: task.artifact.sources[0].id, ids: ["abstract"] });
   await agent.ok(task, "save_reference_assessment", assessment(task));
   const doc = agent.doc;
-  for (const [id, status, reason] of [["assessment-9", "adopt", "x"], ["assessment-1", "accept", "x"], ["assessment-1", "adopt", " "], ["assessment-1", "reject", "x".repeat(20001)], ["assessment-1", "adopt", null]] as [string, string, unknown][]) {
-    await run.fails("agent_decide", { document: doc, state: agent.state, job_id: "j1", assessment_id: id, status, reason }, "An existing assessment and explicit reviewer reason are required");
-  }
-  await agent.apply("agent_decide", { job_id: "j1", assessment_id: "assessment-1", status: "adopt", reason: "읽은 범위에서 채택" });
-  await agent.apply("agent_decide", { job_id: "j1", assessment_id: "assessment-1", status: "reject", reason: "다시 보니 기각" }, "reject later");
+  // There are no adopt/reject decisions or budget waits.
+  for (const name of ["agent_decide", "agent_wait", "agent_meaning_decision"]) assert.equal(name in methods, false);
   for (const [label, extra] of [["reason", { reason: "" }], ["referenceId", { pdf: { ...pdf(), referenceId: "ref-0002" } }], ["blocks", { pdf: { ...pdf(), blocks: [] } }]] as [string, Obj][]) {
     await run.fails("agent_attach_pdf", { document: doc, state: agent.state, job_id: "j1", reference_id: "ref-0001", pdf: pdf(), reason: "표지 제목·저자 대조", ...extra }, "Confirm this attached PDF identity with a reason", label);
   }
   await run.fails("agent_attach_pdf", { document: doc, state: agent.state, job_id: "j1", reference_id: "ref-0009", pdf: pdf(), reason: "x" }, "Unknown reference");
   await agent.apply("agent_attach_pdf", { job_id: "j1", reference_id: "ref-0001", pdf: pdf(), reason: "표지 제목·저자 대조" });
   assert.ok(agent.state!.jobs[0].assessments[0].stale);
-  await run.fails("agent_decide", { document: doc, state: agent.state, job_id: "j1", assessment_id: "assessment-1", status: "adopt", reason: "old" }, "Source binding changed; reassessment required");
   await agent.apply("agent_attach_pdf", { job_id: "j1", reference_id: "ref-0001", pdf: pdf(), reason: "같은 PDF" }, "the same PDF again");
   await agent.apply("agent_attach_pdf", { job_id: "j1", reference_id: "ref-0002", pdf: { ...pdf(), id: "pdf2", referenceId: "ref-0002" }, reason: "다른 문헌" }, "a PDF without a binding");
   for (const text of ["", "  ", 1, "x".repeat(20001)]) await run.fails("agent_note", { document: doc, state: agent.state, job_id: "j1", link_id: "l1", text }, "A nonempty reviewer note up to 20000 characters is required");
   await run.fails("agent_note", { document: doc, state: agent.state, job_id: "j1", link_id: "outside", text: "note" }, "Unknown citation link");
   await agent.apply("agent_note", { job_id: "j1", link_id: "l1", text: "근거를 먼저 읽고 판단한다." });
   await agent.apply("agent_note", { job_id: "j1", link_id: "l1", text: "불안 효과는 아직 확인하지 못했다." }, "a second note");
-  // Budget waits and their checkpoint.
-  for (const [stage, link, error] of [["report", "l1", "Only an active current-contract job can wait"], ["assess", "l9", "Unknown citation link"]] as [string, string, string][]) {
-    await run.fails("agent_wait", { document: doc, state: agent.state, job_id: "j1", stage, link_id: link }, error);
-  }
-  const noFlow = fresh(agent.state);
-  delete noFlow.jobs[0].flow;
-  await run.fails("agent_wait", { document: doc, state: noFlow, job_id: "j1", stage: "index" }, "Only an active current-contract job can wait");
-  const waiting = await agent.m("agent_wait", { job_id: "j1", stage: "assess", link_id: "l1" });
-  const budget = waiting.jobs[0].checkpoint;
-  assert.deepEqual(budget.actions, ["new_task", "stop"]);
-  await run.ok("agent_wait", { document: doc, state: agent.state, job_id: "j1", stage: "index" }, "a wait without a link");
-  await run.fails("agent_resume", { document: doc, state: waiting, job_id: "j1", checkpoint_id: budget.id }, "Budget exhausted; a separately approved new task is required");
-  await run.fails("agent_wait", { document: doc, state: waiting, job_id: "j1", stage: "assess" }, "Only an active current-contract job can wait");
-  await run.ok("agent_checkpoint_action", { document: doc, state: waiting, job_id: "j1", checkpoint_id: budget.id, choice: "stop", reason: "예산 소진" }, "stop at the budget");
   // Finishing, then a reconsideration of the citation in a new job.
   await run.fails("agent_finish", { document: doc, state: agent.state, job_id: "j9", status: "failed" }, "Unknown scholarly job");
   await agent.apply("agent_finish", { job_id: "j1", status: "complete" });

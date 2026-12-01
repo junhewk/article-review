@@ -119,7 +119,7 @@ for (const legacy of [false, true]) test(`captured numeric-mismatch shape ${lega
     const { referenceId, ...exact } = e;
     assert.deepEqual(selections.resolveBound(f.artifact, e.selectionId), [referenceId, exact]);
   }
-  assert.deepEqual(f.state.decisions, []); assert.deepEqual(f.state.meaningDecisions ?? [], []);
+  assert.equal("decisions" in f.state, false); assert.equal("meaningDecisions" in f.state, false);
 });
 
 test("one invalid later selector atomically rejects otherwise valid components without an allowance/refill", () => {
@@ -156,7 +156,7 @@ test("comparison-only contradictions remain visible without an automatic questio
   f.params.noQuestionReason = "Model says this definite mismatch needs no question; preserve this judgment, do not certify it.";
   f.tool("save_reference_assessment", f.params);
   const saved = f.state.jobs[0].assessments[0];
-  assert.equal(saved.verdict, "contradicted"); assert.equal(saved.question, null); assert.equal(saved.proposedQuestion, null);
+  assert.equal(saved.verdict, "contradicted"); assert.equal(saved.question, null);
   assert.equal(saved.noQuestionReason, f.params.noQuestionReason); assert.equal(saved.components[0].evidence.length, 1);
 });
 
@@ -186,7 +186,7 @@ test("exclusive current tool saves the captured quantity question without repres
   assert.deepEqual(input, before); assert.equal(saved.question, question); assert.equal(saved.noQuestionReason, undefined);
   assert.deepEqual(saved.concernInput, input.concern); assert.equal(saved.concernPolicy, EXCLUSIVE_POLICY);
   assert.equal(saved.verdict, "contradicted"); assert.match(saved.components[0].evidence[0].selectionId, /^sel-/);
-  assert.deepEqual(f.state.decisions, []);
+  assert.equal("decisions" in f.state, false);
 });
 
 test("exclusive input policy cannot be downgraded; reconsiderations preserve old or new disposition contracts", () => {

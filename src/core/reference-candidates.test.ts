@@ -46,6 +46,11 @@ function theirs(r: any, got: Got): Got {
 }
 
 type Case = { label: string; module: string; fn: string; kwargs: Obj; run: (kw: Obj) => unknown; mutated?: boolean };
+/**
+ * Scenarios at or past the former 40-lookup cap: Python answered with the cap (no further lookups,
+ * a network_limit checkpoint); this repository has no cap, so these run here without a comparison.
+ */
+const capped = (c: Case) => /network limit/.test(c.label);
 /** Every case in one oracle call; with `mutated`, the arguments as the call left them are compared too. */
 async function compare(cases: Case[]): Promise<Got[]> {
   const got: Got[] = [];
@@ -55,8 +60,11 @@ async function compare(cases: Case[]): Promise<Got[]> {
     if (c.mutated && "json" in g) g.kwargs = text(kw);
     got.push(g);
   }
-  const want = oracleRaw(cases.map(c => ({ op: "core", module: c.module, function: c.fn, args: [], kwargs: c.kwargs, mutated: c.mutated })));
+  const compared = cases.filter(c => !capped(c));
+  const answers = oracleRaw(compared.map(c => ({ op: "core", module: c.module, function: c.fn, args: [], kwargs: c.kwargs, mutated: c.mutated })));
+  const want: any[] = cases.map(c => capped(c) ? null : answers.shift());
   cases.forEach((c, i) => {
+    if (want[i] === null) return;
     const expected = theirs(want[i], got[i]);
     if (c.mutated && "json" in want[i]) expected.kwargs = want[i].kwargs_json;
     assert.deepEqual(got[i], expected, c.label);
@@ -262,7 +270,6 @@ test("acquisition progress views over a job's lookups, bindings and sources", as
   const [, w] = scenarios()[2];
   cases.push(P("progress", { state: w.state, job: w.job, link: w.link, force: ["ref-0001"] }, "forced"));
   cases.push(P("progress", { state: w.state, job: w.job, link: w.link, force: "ref-0001" }, "forced by a str"));
-  cases.push(P("progress", { state: w.state, job: { ...w.job, networkLimit: null }, link: w.link }, "a malformed limit"));
   cases.push(P("progress", { state: w.state, job: { ...w.job, entries: [] }, link: { id: "l1", referenceIds: ["ref-0002"] } }, "no entry"));
   const got = await compare(cases);
   assert.ok(got.some(g => g.json?.includes('"alternateFor"')) && got.some(g => g.json?.includes('"needsBibliographicFields"')) && got.some(g => g.json?.includes('"pubmed-record"')));
@@ -274,14 +281,17 @@ test("checkpoints: pause in every kind, and resume only on a change", async () =
     cases.push(P("pause", { state: w.state, job: w.job, link: w.link, stage: "prepare" }, `pause: ${label}`, true));
   }
   const [, w] = scenarios()[6];
-  for (const kind of ["materials", "budget", "identity", "fulltext", "network_limit", "unknown"]) {
+  for (const kind of ["materials", "identity", "fulltext", "unknown"]) {
     cases.push(P("pause", { state: w.state, job: w.job, link: w.link, stage: "assess", kind, need: kind === "materials" ? "표 3의 값" : "", summary: "요약" }, `pause as ${kind}`, true));
   }
   cases.push(P("pause", { state: w.state, job: w.job, link: null, stage: "index" }, "pause without a link", true));
-  cases.push(P("pause", { state: w.state, job: { ...w.job, checkpoints: [{ id: "checkpoint-1" }] }, link: w.link, stage: "prepare", kind: "budget" }, "a second checkpoint", true));
-  const paused = await compare(cases);
-  assert.deepEqual(cases.filter((_, i) => !paused[i].json).map(c => c.label), ["pause as unknown"]);
-  assert.deepEqual(new Set(paused.filter(g => g.json).map(g => JSON.parse(g.json!).kind)), new Set(["identity", "fulltext", "network_limit", "materials", "budget"]));
+  cases.push(P("pause", { state: w.state, job: { ...w.job, checkpoints: [{ id: "checkpoint-1" }] }, link: w.link, stage: "prepare", kind: "identity" }, "a second checkpoint", true));
+  const paused = await compare(cases.filter(c => c.label !== "a second checkpoint"));
+  const second = await mine(() => progress.pause(fresh(w.state), { ...fresh(w.job), checkpoints: [{ id: "checkpoint-1" }] }, w.link, "prepare", "identity"));
+  assert.equal(JSON.parse(second.json!).id, "checkpoint-2");
+  assert.deepEqual(new Set(paused.filter(g => g.json).map(g => JSON.parse(g.json!).kind)), new Set(["identity", "fulltext", "materials"]));
+  // There is no budget or network-limit checkpoint any more.
+  for (const kind of ["budget", "network_limit"]) assert.throws(() => progress.pause(fresh(w.state), fresh(w.job), w.link, "assess", kind));
 
   // Resume: each refusal, then the changes that allow it.
   const pausedAt = (index: number, kind: string | null = null) => {
@@ -314,10 +324,9 @@ test("checkpoints: pause in every kind, and resume only on a change", async () =
   resumes.push(R(changedThenShort, "changed before the lists part"));
   const reloaded = JSON.parse(JSON.stringify(withSource));
   resumes.push(R(reloaded, "after a JSON reload"));
-  x = pausedAt(6, "budget");
-  resumes.push(R(x, "budget"));
-  resumes.push(R({ ...x, job: { ...x.job, checkpoint: null } }, "no checkpoint"));
   const resumed = await compare(resumes);
+  x = pausedAt(6, "identity");
+  assert.throws(() => progress.resume({ ...x.job, checkpoint: null }, x.state, "checkpoint-1"), /Checkpoint unavailable/);
   assert.deepEqual(resumes.filter((_, i) => resumed[i].json).map(c => c.label), ["deferred", "use available", "a new source", "a changed binding", "changed before the lists part", "after a JSON reload"]);
 });
 

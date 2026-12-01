@@ -1,6 +1,5 @@
-/** Reviewer-owned meaning decisions. Provenance and state checks, never an entailment judge. */
-import { CorrectableToolInput, ReviewError } from "./errors.ts";
-import { hash } from "./reference-review.ts";
+/** Manuscript-meaning declarations: provenance and state checks, never an entailment judge. */
+import { CorrectableToolInput } from "./errors.ts";
 import { IDENT, TEXT, array, enumOf, obj } from "./schema.ts";
 import { cpLength } from "./compat/text.ts";
 
@@ -17,8 +16,8 @@ export const INSTRUCTION = "Separate manuscript meaning from source support. On 
   + "alternatives_remain/insufficient_context require verdict=unresolved and interpretation=resolution=null; keep conditional source notes in reason/limits. "
   + "Partial support means mixed evidence for a settled claim, not different outcomes under undecided meanings. Other components use meaning=null. "
   + "For a question, questionBasis must list every component it depends on; otherwise use []. Unsettled meaning cannot ground a citation objection. "
-  + "Even an explicit model-proposed resolution stays unconfirmed: the core holds a question depending on it until the reviewer confirms the interpretation. "
-  + "Do not supply reviewer confirmation. A rationale alone cannot release this hold. No extra assessor, model pass, funding or automatic adoption.";
+  + "A question that depends on a model-proposed resolution is labelled as such for the reader; it is not confirmed. "
+  + "No extra assessor or automatic adoption.";
 
 const feedback = (message: string, components: string[] = []): never => { throw new CorrectableToolInput(message, {
   components, planUnchanged: true, noExtraAllowance: true, freshRetryAllowed: false,
@@ -59,27 +58,8 @@ export function derive(params: Obj, dimensions: Obj[], resolved: Obj[]): Obj {
       && !["alternatives_remain", "insufficient_context"].includes(r.meaning?.status)))
     || (params.question === null ? basis.length !== 0 : basis.length === 0))
     feedback("questionBasis must identify the problematic, source-grounded components the question depends on; unsettled meaning is not eligible");
-  const held = basis.some((id: string) => pending.includes(id));
-  return { ...params, proposedQuestion: params.question, question: held ? null : params.question,
-    meaningPolicy: POLICY, meaningReview: { status: pending.length ? "pending" : "not_required", requiredComponentIds: pending,
-      questionHeld: held }, concernDisposition: held ? "meaning_confirmation_required" : params.concernDisposition };
-}
-
-/** Stable across human decisions, but bound to every original assessment/meaning/evidence field. */
-export function fingerprint(record: Obj): string {
-  const { meaningReview, question, concernDisposition, ...original } = record;
-  return hash({ ...original, meaningRequiredComponentIds: meaningReview.requiredComponentIds });
-}
-
-/** Human-only action; the model tool allowlist never contains this operation. */
-export function decide(record: Obj, assessmentHash: unknown, status: unknown, reason: unknown): Obj {
-  if (record.meaningPolicy !== POLICY || !record.meaningReview?.requiredComponentIds?.length
-    || record.meaningReview.assessmentHash !== fingerprint(record) || assessmentHash !== record.meaningReview.assessmentHash)
-    throw new ReviewError("Meaning decision needs the unchanged assessment and its exact hash");
-  if (!["confirm", "reject"].includes(status as string) || typeof reason !== "string" || !reason.trim() || cpLength(reason) > 4000)
-    throw new ReviewError("Confirm or reject the proposed interpretations with an explicit reviewer reason");
-  const held = record.questionBasis.some((id: string) => record.meaningReview.requiredComponentIds.includes(id));
-  return { ...record, question: held ? status === "confirm" ? record.proposedQuestion : null : record.question,
-    concernDisposition: held ? status === "confirm" ? "question" : "meaning_rejected" : record.concernDisposition,
-    meaningReview: { ...record.meaningReview, status: status === "confirm" ? "confirmed" : "rejected", questionHeld: held && status !== "confirm", reason } };
+  // A question resting on a model-resolved meaning is shown with that label, not held back.
+  const dependsOnModelMeaning = basis.filter((id: string) => pending.includes(id));
+  return { ...params, meaningPolicy: POLICY, meaningReview: { status: pending.length ? "model_resolved" : "not_required",
+    modelResolvedComponentIds: pending, questionDependsOn: dependsOnModelMeaning } };
 }

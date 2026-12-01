@@ -140,7 +140,6 @@ export const HOST_TEXT_EN: Record<string, string> = {
   [COMPONENT_INSTRUCTION]: COMPONENT_INSTRUCTION_EN,
   [SELECTION_INSTRUCTION]: SELECTION_INSTRUCTION_EN,
   "초록 기반 잠정 검토입니다.": "Provisional review based on the abstract.",
-  "학술 API 요청 한도에 도달했습니다.": "The scholarly API request limit has been reached.",
   "동일성 연결과 확보된 출처를 재사용해 별도 대조 단계로 넘깁니다.":
     "Reusing the identity links and obtained sources, this moves to a separate comparison "
     + "stage.",
@@ -181,10 +180,6 @@ export const HOST_TEXT_EN: Record<string, string> = {
   "추가 구절·표·자료가 필요하지만 자동으로 확보할 허용 경로가 남지 않았습니다.":
     "More passages, tables or materials are needed, but no permitted path remains to obtain "
     + "them automatically.",
-  "승인된 학술 API 작업 한도에 도달했습니다. 실패한 URL은 재시도하지 않습니다.":
-    "The approved scholarly API work limit has been reached. Failed URLs are not retried.",
-  "승인된 모델 실행 한도에 도달했습니다. 기존 예산과 사용량은 그대로 보존했습니다.":
-    "The approved model run limit has been reached. The existing budget and usage are kept.",
   "이 후보가 원고에서 인용한 바로 그 문헌인지 확인이 필요합니다.":
     "It needs to be confirmed that this candidate is the very work the manuscript cites.",
   "인용 내용을 대조할 본문·표·구절이 필요합니다. 미확보 내용은 판단하지 않습니다.":
@@ -363,7 +358,7 @@ function linkOf(job: Obj, lid: unknown): Obj {
 export function agentStart(document: Obj, state: Obj | null, jobId: unknown, entries: unknown, priorJob: unknown = null, linkId: unknown = null, reason: unknown = "", concernPolicy: unknown = null): Obj {
   if (concernPolicy !== null && ![CONCERN_POLICY, EXCLUSIVE_POLICY].includes(concernPolicy as string)) throw new ReviewError("Unknown citation concern policy");
   if (state === null) {
-    state = { version: VERSION, sourceHash: item(document, "sha256"), jobs: [], lookups: [], sources: [], decisions: [] };
+    state = { version: VERSION, sourceHash: item(document, "sha256"), jobs: [], lookups: [], sources: [] };
   }
   valid(document, state!);
   if (iterate(item(state, "jobs")).some(j => same(item(j, "id"), jobId))) throw new ReviewError("This scholarly job already exists; no restart");
@@ -402,7 +397,6 @@ export function agentStart(document: Obj, state: Obj | null, jobId: unknown, ent
     prepared: [],
     status: "running",
     networkCount: 0,
-    networkLimit: 40,
     reason,
     skill: { name: skill.name, sha256: skill.sha256 },
     indexFinished: links.length > 0,
@@ -1004,16 +998,12 @@ function agentToolCore(document: Obj, state: Obj, artifact: Obj, name: unknown, 
       };
     }
     if (request !== null) {
-      if (!greater(item(job, "networkLimit"), item(job, "networkCount"))) {
-        request = null;
-        Object.assign(result, { morePaths: false, limit: "학술 API 요청 한도에 도달했습니다." });
-      } else {
-        job.networkCount = plus(job.networkCount, 1);
-        const record = { id: "lookup-" + (len(item(state, "lookups")) + 1), jobId: job.id, request, status: "running" };
-        append(state.lookups, record);
-        result.lookupId = record.id;
-        request = record;
-      }
+      // networkCount records how many lookups this job reserved; it is not a cap.
+      job.networkCount = plus(job.networkCount, 1);
+      const record = { id: "lookup-" + (len(item(state, "lookups")) + 1), jobId: job.id, request, status: "running" };
+      append(state.lookups, record);
+      result.lookupId = record.id;
+      request = record;
     }
   } else if (name === "request_reference_materials") {
     const link = linkOf(job, item(artifact, "linkId"));
@@ -1051,7 +1041,6 @@ function agentToolCore(document: Obj, state: Obj, artifact: Obj, name: unknown, 
       ...(artifact.manuscriptContext ? { manuscriptContextScope: manuscriptContext.catalog(artifact.manuscriptContext),
         manuscriptRead: manuscriptContext.receipts(artifact) } : {}),
     };
-    if (record.meaningPolicy === meaning.POLICY) record.meaningReview.assessmentHash = meaning.fingerprint(record);
     append(job.assessments, record);
     artifact.done = true;
     result = { saved: record.id, adopted: false };
@@ -1183,7 +1172,7 @@ function requestOf(document: Obj, state: Obj, lookupId: unknown): Obj {
   const plan = same(item(req, "kind"), "metadata")
     ? s.plans(r.entryOf(job, item(req, "referenceId")), item(req, "fields"))
     : s.sourcePlan(candidateOf(state, item(req, "candidateId"), job));
-  if (!pyIn(req, plan) || !same(item(job, "status"), "running") || greater(item(job, "networkCount"), item(job, "networkLimit"))) {
+  if (!pyIn(req, plan) || !same(item(job, "status"), "running")) {
     throw new ReviewError("Scholarly request differs from its allowed operation");
   }
   return record;
@@ -1363,19 +1352,6 @@ export function agentCloseIndex(document: Obj, state: Obj, jobId: unknown, reaso
   return state;
 }
 
-/** Host-only budget checkpoint. Not a failure or permission refill. */
-export function agentWait(document: Obj, state: Obj, jobId: unknown, stage: unknown, linkId: unknown = null): Obj {
-  valid(document, state);
-  state = fresh(state);
-  const job = jobOf(state, jobId);
-  if (!same(pget(job, "flow"), flow.FLOW) || !same(item(job, "status"), "running") || !pyIn(stage, ["index", "prepare", "assess"])) {
-    throw new ReviewError("Only an active current-contract job can wait");
-  }
-  const link = truthy(linkId) ? linkOf(job, linkId) : null;
-  flow.pause(state, job, link, stage, "budget");
-  return state;
-}
-
 function agentProgressCore(document: Obj, state: Obj, jobId: unknown, linkId: unknown): Obj {
   valid(document, state);
   const job = jobOf(state, jobId);
@@ -1455,40 +1431,6 @@ export function agentCheckpointAction(document: Obj, state: Obj, jobId: unknown,
   return state;
 }
 
-export function agentDecide(document: Obj, state: Obj, jobId: unknown, assessmentId: unknown, status: unknown, reason: unknown): Obj {
-  valid(document, state);
-  const job = jobOf(state, jobId);
-  const record = find(iterate(item(job, "assessments")), (a: Obj) => same(item(a, "id"), assessmentId));
-  if (!truthy(record) || !pyIn(status, ["adopt", "reject"]) || typeof reason !== "string"
-    || !(0 < strippedLength(reason) && strippedLength(reason) <= 20000)) {
-    throw new ReviewError("An existing assessment and explicit reviewer reason are required");
-  }
-  if (status === "adopt" && !same(item(record, "sourceHash"), hashOf(sourcesOf(state, job, linkOf(job, item(record, "linkId")))))) {
-    throw new ReviewError("Source binding changed; reassessment required");
-  }
-  if (status === "adopt" && record.meaningReview?.questionHeld)
-    throw new ReviewError("Confirm the proposed manuscript interpretations before adopting this held citation objection");
-  state = fresh(state);
-  append(item(state, "decisions"), { jobId, assessmentId, status, reason });
-  return state;
-}
-
-/** Reviewer-only, no inference: release/reject an interpretation-dependent draft, not adoption. */
-export function agentMeaningDecision(document: Obj, state: Obj, jobId: unknown, assessmentId: unknown,
-  assessmentHash: unknown, status: unknown, reason: unknown): Obj {
-  valid(document, state);
-  const job = jobOf(state, jobId), record = job.assessments.find((a: Obj) => a.id === assessmentId);
-  if (!record || job.status === "running") throw new ReviewError("Choose a saved assessment after the active citation task finishes");
-  if (record.sourceHash !== hashOf(sourcesOf(state, job, linkOf(job, record.linkId))))
-    throw new ReviewError("Source binding changed; cannot confirm a stale interpretation");
-  const next = meaning.decide(record, assessmentHash, status, reason);
-  state = fresh(state);
-  jobOf(state, jobId).assessments[job.assessments.indexOf(record)] = next;
-  const decisions = state.meaningDecisions ??= [];
-  decisions.push({ jobId, assessmentId, assessmentHash, status, reason, actor: "reviewer", version: decisions.length + 1 });
-  return state;
-}
-
 export function agentChoose(document: Obj, state: Obj, jobId: unknown, candidateId: unknown, reason: unknown): Obj {
   valid(document, state);
   state = fresh(state);
@@ -1557,8 +1499,6 @@ export const methods: Record<string, { params: string[]; run: (kw: Record<string
     run: kw => agentLookupResult(kw.document, kw.state, kw.lookup_id, kw.response) },
   agent_finish: { params: ["document", "state", "job_id", "status", "error"],
     run: kw => agentFinish(kw.document, kw.state, kw.job_id, kw.status, has(kw, "error", "")) },
-  agent_decide: { params: ["document", "state", "job_id", "assessment_id", "status", "reason"],
-    run: kw => agentDecide(kw.document, kw.state, kw.job_id, kw.assessment_id, kw.status, kw.reason) },
   agent_choose: { params: ["document", "state", "job_id", "candidate_id", "reason"],
     run: kw => agentChoose(kw.document, kw.state, kw.job_id, kw.candidate_id, kw.reason) },
   agent_attach_pdf: { params: ["document", "state", "job_id", "reference_id", "pdf", "reason"],
@@ -1575,8 +1515,6 @@ export const methods: Record<string, { params: string[]; run: (kw: Record<string
     run: kw => agentLeaveUnchecked(kw.document, kw.state, kw.job_id, kw.link_id, kw.stage, kw.reason) },
   agent_close_index: { params: ["document", "state", "job_id", "reason"],
     run: kw => agentCloseIndex(kw.document, kw.state, kw.job_id, kw.reason) },
-  agent_wait: { params: ["document", "state", "job_id", "stage", "link_id"],
-    run: kw => agentWait(kw.document, kw.state, kw.job_id, kw.stage, has(kw, "link_id", null)) },
   agent_resume: { params: ["document", "state", "job_id", "checkpoint_id"],
     run: kw => agentResume(kw.document, kw.state, kw.job_id, kw.checkpoint_id) },
   agent_checkpoint_action: { params: ["document", "state", "job_id", "checkpoint_id", "choice", "reason"],
@@ -1585,6 +1523,4 @@ export const methods: Record<string, { params: string[]; run: (kw: Record<string
     run: kw => agentProgress(kw.document, kw.state, kw.job_id, kw.link_id, has(kw, "language", "ko")) },
   agent_prepare_handoff: { params: ["document", "state", "job_id", "link_id"],
     run: kw => agentPrepareHandoff(kw.document, kw.state, kw.job_id, kw.link_id) },
-  agent_meaning_decision: { params: ["document", "state", "job_id", "assessment_id", "assessment_hash", "status", "reason"],
-    run: kw => agentMeaningDecision(kw.document, kw.state, kw.job_id, kw.assessment_id, kw.assessment_hash, kw.status, kw.reason) },
 };
