@@ -42,7 +42,7 @@ test("the new contract permits one integrated submission, not incremental graph 
   const contract = backboneContract("en");
   assert.ok(contract.tools.some(t => t.name === "submit_backbone"));
   assert.equal(contract.tools.some(t => t.name === "update_diagram"), false);
-  assert.equal(contract.reserve.requests, 24);
+  assert.equal("reserve" in contract || "execution" in contract, false, "no request budget or execution policy");
   assert.equal(contract.limits.steps, 16);
   assert.equal(contract.purpose, "human_review_draft");
   assert.equal(contract.semanticCertification, false);

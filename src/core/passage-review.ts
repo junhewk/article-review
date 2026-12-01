@@ -6,14 +6,12 @@
 import { createHash } from "node:crypto";
 import { CorrectableToolInput, ReviewError } from "./errors.ts";
 import { contractIn, pick } from "./language.ts";
-import { executionPolicy } from "./task-execution.ts";
 import { resources } from "./assets.ts";
 import { contentHash } from "./compat/json.ts";
 import { casefold, cpLength, cpSlice, rstrip, strip } from "./compat/text.ts";
 import { IDENT, TEXT, array, checkValue, enumOf, obj } from "./schema.ts";
 import { contains, dget, find, fresh, get, isDict, iter, key, need, pySet, same, substring, truthy } from "./python-values.ts";
 import { METHODOLOGY_PROFILES, METHODOLOGY_SYSTEM, sectionFocus, type SectionFocus } from "./methodology-profiles.ts";
-import { METHOD_UNIT_BUDGET } from "./passage-budget.ts";
 import { METHOD_PUBLICATION, isMethodPublicationPolicy, methodPublication } from "./passage-publication.ts";
 import { QUALITATIVE_CONTEXT, QUALITATIVE_GAP_CORRECTION, qualitativeContext } from "./qualitative-context.ts";
 import { CITATION_OWNERSHIP, CONCERN_DOMAINS, OWNERSHIP_INSTRUCTION, concernOwnership, ownershipHolds } from "./passage-ownership.ts";
@@ -215,7 +213,7 @@ export function passagePlan(document: Obj, state: Obj | null = null, requestedFo
     warnings: fresh(need(state, "warnings")),
     remaining: iter(state.units).filter((u: Obj) => !attempted.has(key(need(u, "id")))).map((u: Obj) => u.id),
     ...(independent ? {traversalPolicy: INDEPENDENT_REVIEWS, reviewModule: moduleFor({reviewFocus: focus})} : {}),
-    ...(focus !== "prose" ? { reviewFocus: focus, methodology: METHODOLOGY_PROFILES[focus], unitBudgetPolicy: fresh(METHOD_UNIT_BUDGET) } : {}),
+    ...(focus !== "prose" ? { reviewFocus: focus, methodology: METHODOLOGY_PROFILES[focus] } : {}),
   };
 }
 
@@ -263,7 +261,7 @@ export function passageStart(document: Obj, state: Obj | null, jobId: unknown, a
     status: "running",
     ...(independent ? {traversalPolicy: INDEPENDENT_REVIEWS, reviewModule: moduleFor({reviewFocus: focus})} : {}),
     ...(action === "passage_scan" ? {citationOwnershipPolicy: CITATION_OWNERSHIP} : {}),
-    ...(focus !== "prose" ? { reviewFocus: focus, selectionPolicy: SHORT_SELECTIONS, unitBudgetPolicy: fresh(METHOD_UNIT_BUDGET),
+    ...(focus !== "prose" ? { reviewFocus: focus, selectionPolicy: SHORT_SELECTIONS,
       publicationPolicy: METHOD_PUBLICATION } : {}),
     ...(focus === "qualitative-study" && action === "passage_scan" ? { qualitativePolicy: fresh(QUALITATIVE_CONTEXT),
       qualitativeGapCorrection: QUALITATIVE_GAP_CORRECTION } : {}),
@@ -362,15 +360,6 @@ function passageContractFor(mode: unknown, focus: SectionFocus = "prose", citati
     version: VERSION,
     proposalGate: PROPOSAL_GATE,
     system: (methodology ? METHODOLOGY_SYSTEM : SYSTEM) + (citationOwnership ? "\n" + OWNERSHIP_INSTRUCTION : ""),
-    execution: { ...executionPolicy(
-      mode === "scan" ? ["finish_segment"] : ["save_reconsideration"],
-      mode === "scan" ? [...(methodology ? ["save_method_reconstruction"] : []), "save_candidate", "link_candidate", "finish_segment"] : ["save_reconsideration"],
-      ["read_segment"],
-      methodology && mode === "scan" ? ["save_method_reconstruction", "save_candidate", "link_candidate", "finish_segment"] : undefined,
-    ), ...(methodology && mode === "scan" ? { onceTools: ["save_method_reconstruction"],
-      unsubmittedMessage: "Host execution feedback: this response called no registered tool and did not complete the unit. "
-        + "Accepted earlier tool results remain saved. Continue from those results with the currently advertised tools; "
-        + "do not repeat a frozen reconstruction. Submit or finish within the same remaining allowance, without inventing a finding." } : {}) },
     skill: skill("ko", methodology ? "methodology-review" : "passage-review"),
     tools: specs.map(([name, description, parameters]) => ({ name, description, parameters })),
   };
@@ -396,8 +385,6 @@ export function passageOpenUnit(document: Obj, state: Obj, jobId: unknown, unitI
   const unit = first(need(state, "units"), (u: Obj) => same(need(u, "id"), unitId));
   if (running.selectionPolicy !== undefined && running.selectionPolicy !== SHORT_SELECTIONS)
     throw new ReviewError("Unknown passage selection policy");
-  if (running.unitBudgetPolicy !== undefined && !same(running.unitBudgetPolicy, METHOD_UNIT_BUDGET))
-    throw new ReviewError("Unknown methodology unit budget policy");
   if (running.publicationPolicy !== undefined && !isMethodPublicationPolicy(running.publicationPolicy))
     throw new ReviewError("Unknown methodology publication policy");
   if (running.citationOwnershipPolicy !== undefined && (running.citationOwnershipPolicy !== CITATION_OWNERSHIP || mode !== "scan"))
@@ -477,7 +464,6 @@ export function passageOpenUnit(document: Obj, state: Obj, jobId: unknown, unitI
   if (running.quantitativePolicy) contract.system += "\n" + QUANTITATIVE_CONTEXT_INSTRUCTION;
   if (running.scopingPolicy) contract.system += "\n" + SCOPING_CONTEXT_INSTRUCTION;
   if (running.scopingPreparationPolicy) contract.system += "\n" + scopingPreparationInstruction(running.scopingPreparationPolicy);
-  if (running.unitBudgetPolicy) contract.unitBudgetPolicy = fresh(running.unitBudgetPolicy);
   return { state, attemptId: attempt.id, contract, packet: fresh(packet) };
 }
 

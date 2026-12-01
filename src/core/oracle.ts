@@ -108,13 +108,68 @@ function batch(cases: object[]): Batch {
 }
 
 /**
- * Deliberate differences from the recorded answers, applied to each answer's JSON text before a test
- * compares with it. Each entry names one change this repository made on purpose; nothing else differs.
+ * Deliberate differences from the recorded answers, applied to each answer before a test compares
+ * with it. Each entry names one change this repository made on purpose; nothing else differs.
+ * `text` rewrites the answer's JSON text; `drop` removes object fields with these names at any depth.
  */
-const MIGRATIONS: Array<[string, (text: string) => string]> = [
-  ["skill texts go by /articlereviewer/ instead of /reviewtab/", text => text.replaceAll("/reviewtab/", "/articlereviewer/")],
+type Migration = { why: string; text?: (text: string) => string; drop?: string[] };
+const MIGRATIONS: Migration[] = [
+  { why: "skill texts go by /articlereviewer/ instead of /reviewtab/", text: text => text.replaceAll("/reviewtab/", "/articlereviewer/") },
+  { why: "no host execution policy (correction allowance, reserved or funded requests) and no unit budgets",
+    drop: ["execution", "unitBudgetPolicy"] },
 ];
-const migrate = (text: string) => MIGRATIONS.reduce((t, [, change]) => change(t), text);
+const DROPPED = new Set(MIGRATIONS.flatMap(m => m.drop ?? []));
+const migrateText = (text: string) => MIGRATIONS.reduce((t, m) => m.text ? m.text(t) : t, text);
+
+/** Remove dropped fields from a parsed answer. */
+function dropFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(dropFields);
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).filter(([k]) => !DROPPED.has(k)).map(([k, v]) => [k, dropFields(v)]));
+  return value;
+}
+
+/**
+ * Remove dropped fields from Python json.dumps text (default separators) without reparsing it into
+ * objects, which would reorder integer-like keys: a small order-preserving reader and writer.
+ */
+function dropFromDumps(text: string): string {
+  let at = 0;
+  const space = () => { while (" \n\r\t".includes(text[at]) && at < text.length) at++; };
+  const string = () => { const start = at++; while (text[at] !== '"') at += text[at] === "\\" ? 2 : 1; at++; return text.slice(start, at); };
+  const value = (): string => {
+    space();
+    if (text[at] === "{") {
+      at++; const parts: string[] = []; space();
+      if (text[at] === "}") { at++; return "{}"; }
+      for (;;) {
+        space(); const key = string(); space(); at++; // ':'
+        const item = value();
+        if (!DROPPED.has(JSON.parse(key))) parts.push(`${key}: ${item}`);
+        space(); if (text[at++] === "}") break;
+      }
+      return `{${parts.join(", ")}}`;
+    }
+    if (text[at] === "[") {
+      at++; const items: string[] = []; space();
+      if (text[at] === "]") { at++; return "[]"; }
+      for (;;) { items.push(value()); space(); if (text[at++] === "]") break; }
+      return `[${items.join(", ")}]`;
+    }
+    if (text[at] === '"') return string();
+    const start = at; while (at < text.length && !",]} \n\r\t".includes(text[at])) at++;
+    return text.slice(start, at);
+  };
+  return value();
+}
+
+function migrate(answer: unknown): unknown {
+  if (!DROPPED.size) return answer;
+  const raw = answer && typeof answer === "object" && !Array.isArray(answer) && typeof (answer as { json?: unknown }).json === "string";
+  if (!raw) return dropFields(answer);
+  const { json, ...rest } = answer as { json: string };
+  return { ...(dropFields(rest) as object), json: dropFromDumps(json) };
+}
 
 function replay(cases: object[]): unknown[] {
   const b = batch(cases);
@@ -130,7 +185,7 @@ function replay(cases: object[]): unknown[] {
     for (const f of e.removed ?? []) fs.rmSync(decode(f, b.places[i]), { force: true });
   });
   // A fresh copy, with this run's paths: a test may change what it was given.
-  return entries.map((e, i) => e.answer === undefined ? e.answer : JSON.parse(migrate(decode(JSON.stringify(e.answer), b.places[i])),
+  return entries.map((e, i) => e.answer === undefined ? e.answer : migrate(JSON.parse(migrateText(decode(JSON.stringify(e.answer), b.places[i])),
     (key, value) => process.platform === "win32" && typeof value === "string"
-      ? value.replace(/\b[A-Za-z]:\/[^\s"'<>]+/g, p => key === "json" ? JSON.stringify(path.normalize(p)).slice(1, -1) : path.normalize(p)) : value));
+      ? value.replace(/\b[A-Za-z]:\/[^\s"'<>]+/g, p => key === "json" ? JSON.stringify(path.normalize(p)).slice(1, -1) : path.normalize(p)) : value)));
 }

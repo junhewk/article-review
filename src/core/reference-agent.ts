@@ -24,7 +24,6 @@ import { check as checkLanguage } from "./language.ts";
 import { binding as bindingOf, bindingFor } from "./reference-candidates.ts";
 import { compareIdentity } from "./reference-integrity.ts";
 import { referenceSkill } from "./reference-skill.ts";
-import { executionPolicy } from "./task-execution.ts";
 import { CONCERN_POLICY, CONCERN_INSTRUCTION, EXCLUSIVE_POLICY, EXCLUSIVE_INSTRUCTION, CHOICE_SCHEMA, decodeConcern, concernDisposition, validateConcernInput } from "./citation-concern.ts";
 import { INDEX_SUBMISSION, INDEX_SUBMISSION_INSTRUCTION, validateIndexSubmission, indexSubmission, requireIndexSubmission } from "./reference-index-submission.ts";
 import { IDENT, TEXT, blocks, checkValue, obj } from "./schema.ts";
@@ -720,9 +719,6 @@ function agentTaskCore(document: Obj, state: Obj, jobId: unknown, stage: unknown
     packet,
     contract: {
       version: CONTRACT, system: SYSTEM, tools: specs,
-      execution: { ...executionPolicy(stage === "index" ? ["finish_reference_task"] : stage === "prepare" ? ["finish_reference_preparation"]
-        : ["save_reference_assessment", "request_reference_materials"]),
-        ...(stage === "assess" && job.componentUncertaintyPolicy ? { freshRetryAllowed: false } : {}) },
       skill: referenceSkill(),
     },
   };

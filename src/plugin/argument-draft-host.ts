@@ -149,7 +149,7 @@ export class ArgumentDraftHost {
     const session: DraftSession = { policy: PLUGIN_POLICY, kernel: BACKBONE_VERSION, draftId, language,
       source: { path: document.path, name: path.basename(document.path), sha256: document.sha256, format: document.format,
         pages: document.page_count, blocks: document.segments.length, warnings: document.warnings },
-      status: "reading", corrections: 0, maxCorrections: contract.execution.maxInputCorrections, toolCalls: 0,
+      status: "reading", corrections: 0, maxCorrections: 2, toolCalls: 0,
       started: this.clock(), backbone: backboneStart(document, draftId) };
     this.documents.set(document.path, document);
     this.save(dir, session);

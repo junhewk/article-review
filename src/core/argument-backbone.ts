@@ -2,14 +2,13 @@
 import { CorrectableToolInput, ReviewError } from "./errors.ts";
 import { check, roomy } from "./language.ts";
 import { checkValue } from "./schema.ts";
-import { executionPolicy } from "./task-execution.ts";
 import { sourceReadingGroups, readingDirectory, readSourceGroup, resolveSourceSelections,
   startSourceReading, contiguousSourcePassages, validateArgumentEvidence, type SourceReadingState } from "./source-reading.ts";
 
 type Obj = Record<string, any>;
 export const BACKBONE_VERSION = "argument-draft-1";
-export const BACKBONE_LIMITS = { steps: 16, connections: 32, supportingMaterial: 32,
-  requests: 24, outputTokens: 24 * 8192, responseTokens: 16384, inputBytes: 180000 } as const;
+/** Capacities of one draft's records (schema limits, not quotas). */
+export const BACKBONE_LIMITS = { steps: 16, connections: 32, supportingMaterial: 32 } as const;
 const text = (maxLength: number) => ({ type: "string", minLength: 1, maxLength });
 const ident = text(80);
 const array = (items: Obj, maxItems: number) => ({ type: "array", items, maxItems });
@@ -70,9 +69,8 @@ export function backboneReadingStatus(document: Obj, state: BackboneState) {
 
 export function backboneContract(language = "ko") {
   check(language);
-  return structuredClone({ version: BACKBONE_VERSION, reserve: { requests: BACKBONE_LIMITS.requests, outputTokens: BACKBONE_LIMITS.outputTokens },
+  return structuredClone({ version: BACKBONE_VERSION,
     purpose: "human_review_draft", semanticCertification: false, reproduceReference: false, autoLogicalCorrection: false,
-    execution: executionPolicy(["submit_backbone", "finish_incomplete"], null, ["document_outline"]),
     limits: BACKBONE_LIMITS,
     system: `Draft a useful re-orchestration of the author's MAIN ARGUMENT in ${language === "en" ? "English" : "Korean"}.
 This is a provisional starting point for a human researcher to inspect and edit. Incompleteness,

@@ -128,7 +128,7 @@ test("one invalid later selector atomically rejects otherwise valid components w
   assert.throws(() => f.tool("save_reference_assessment", f.params), fatal);
   assert.deepEqual({ state: f.state, artifact: f.artifact }, before);
   assert.equal(f.state.jobs[0].assessments.length, 0); assert.equal(f.artifact.done, false);
-  assert.equal(f.task.contract.execution.freshRetryAllowed, false);
+  assert.equal("execution" in f.task.contract, false);
 });
 
 test("eight-selection union cap and stale source-binding rejection are unchanged for local inputs", () => {

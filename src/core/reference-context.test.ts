@@ -135,7 +135,7 @@ test("core tool freezes context, requires the plan, preserves receipts and rejec
   Object.assign(state.jobs[0], { links: [link], prepared: [link.id], indexFinished: true, bindings: { "ref-0001": { candidateId: "candidate", status: "machine_match" } } });
   state.sources = fixture().artifact.sources;
   const task = agentTask(document, state, job.id, "assess", link.id, "en"); let artifact = task.artifact;
-  assert.equal(task.contract.execution.freshRetryAllowed, false); assert.equal(task.packet.manuscriptContext.readCredit, false);
+  assert.equal("execution" in task.contract, false); assert.equal(task.packet.manuscriptContext.readCredit, false);
   assert.doesNotMatch(task.packet.task, /must remain unresolved/);
   assert.throws(() => agentTool(document, state, artifact, "read_citation_context", { ids: ["definition"] }), /Freeze claim components/);
   const registered: any = agentTool(document, state, artifact, "register_reference_components", fixture().selected);
@@ -214,7 +214,7 @@ test("new job task advertises both legal assertion statuses and retains legacy j
   state.jobs[0].componentUncertaintyPolicy = c.READABLE_CONTEXT_UNCERTAINTY;
   for (const language of ["en", "ko"]) {
     const task = agentTask(document, state, "j", "assess", link.id, language);
-    assert.equal(task.artifact.componentContract, c.READABLE_CONTEXT_VERSION); assert.equal(task.contract.execution.freshRetryAllowed, false);
+    assert.equal(task.artifact.componentContract, c.READABLE_CONTEXT_VERSION); assert.equal("execution" in task.contract, false);
     const spec = task.contract.tools.find((t: Obj) => t.name === "register_reference_components");
     assert.match(spec.description, /present or uncertain/); assert.match(task.packet.componentAccounting.instruction, /Do not invent an ambiguous/);
   }
