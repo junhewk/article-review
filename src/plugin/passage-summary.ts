@@ -31,7 +31,7 @@ const LABELS = {
       disclosures: "공개", approach: "접근법", participants: "참여자", reflexivity: "성찰성", generation: "자료 생성",
       quality_practices: "질 관리", question: "연구 질문", protocol: "프로토콜", search: "검색", selection: "선정", appraisal: "질 평가",
       synthesis: "종합", charting: "자료 정리", purpose: "목적", content: "내용", evidence: "근거" } as Record<string, string>,
-    criterion: "기준",
+    criterion: "기준", unit: "단위",
   },
   en: {
     section: "Section review", methodology: "Methodology review", none: "No candidates. An empty review does not show the text is free of problems.",
@@ -55,7 +55,7 @@ const LABELS = {
       generation: "data generation", quality_practices: "quality practices", question: "question", protocol: "protocol", search: "search",
       selection: "selection", appraisal: "appraisal", synthesis: "synthesis", charting: "charting", purpose: "purpose", content: "content",
       evidence: "evidence" } as Record<string, string>,
-    criterion: "criterion",
+    criterion: "criterion", unit: "unit",
   },
 };
 type Labels = (typeof LABELS)["ko"];
@@ -68,10 +68,13 @@ export function latestCandidates(state: Obj): Obj[] {
   return [...byId.values()].sort((a, b) => Number(order.get(a.unitId) ?? 0) - Number(order.get(b.unitId) ?? 0));
 }
 
+/** A unit's heading; headings repeat across units, so the screen also gives its number. */
 const unitName = (state: Obj, unitId: string) => {
   const unit = (state.units ?? []).find((u: Obj) => u.id === unitId);
   return clip(unit?.title && !["본문", "Body"].includes(unit.title) ? unit.title : unit?.section ?? unitId, 24);
 };
+const unitTag = (state: Obj, unitId: string, t: Labels) =>
+  `${t.unit} ${(state.units ?? []).findIndex((u: Obj) => u.id === unitId) + 1} · ${unitName(state, unitId)}`;
 const completed = (state: Obj, unitId: string) => (state.attempts ?? []).some((a: Obj) => a.unitId === unitId && a.status === "complete");
 const kindOf = (t: Labels, value: unknown) => t.kinds[String(value)] ?? String(value);
 
@@ -90,7 +93,7 @@ function headLabels(c: Obj, review: ReviewView, t: Labels): string[] {
     : [kindOf(t, c.kind), c.support && (t.support[c.support] ?? c.support)].filter(Boolean);
 }
 const head = (c: Obj, state: Obj, review: ReviewView, t: Labels) =>
-  `${c.id}. [${unitName(state, c.unitId)}] ${flat(c.title)} [${headLabels(c, review, t).join(" · ")}]`;
+  `${c.id}. [${unitTag(state, c.unitId, t)}] ${flat(c.title)} [${headLabels(c, review, t).join(" · ")}]`;
 
 export function summary(review: ReviewView, state: Obj, reportPath: string): string {
   const t = LABELS[review.language];

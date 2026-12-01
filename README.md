@@ -82,8 +82,8 @@ answer and passages are in `section/report.md`.
 ```text
 **Section review** (2 of 2 units complete · 2 candidates)
 
-- P1. [Background] "Pilot" means three districts here but every rural clinic later [concept shift · explicit difference]
-- P2. [Argument] Scope widens from small rural clinics to every clinic [scope shift · unlicensed inference]
+- P1. [unit 1 · Background] "Pilot" means three districts here but every rural clinic later [concept shift · explicit difference]
+- P2. [unit 2 · Argument] Scope widens from small rural clinics to every clinic [scope shift · unlicensed inference]
 
 Full report (questions, reasons, impact, author answers, source passages): …/section/report.md
 ```
@@ -95,7 +95,7 @@ systematic review, scoping review or narrative review.
 ```text
 **Methodology review: Quantitative methods** (3 of 3 units complete · 1 candidate)
 
-- P1. [Methods] The denominator for the pilot districts is not reported [criterion: population · reporting gap]
+- P1. [unit 2 · Methods] The denominator for the pilot districts is not reported [criterion: population · reporting gap]
 
 Full report (questions, reasons, impact, author answers, source passages): …/methodology/quantitative/report.md
 ```
