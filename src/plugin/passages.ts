@@ -20,6 +20,10 @@ type Review = { kind: Kind; profile: string; language: "ko" | "en"; workDir: str
   attempts: Record<string, { unitId: string; tools: Obj[] }> };
 
 const PROFILES = Object.keys(METHODOLOGY_PROFILES);
+/** The kernel's refusals when a review's frozen units no longer match the source's structure or contract. */
+const STALE = ["Frozen passage coverage differs", "Passage source or contract changed"];
+const STALE_ADVICE = "This review's units no longer match the source's structure (corrected with source_structure, or read by a newer "
+  + "version). Call section_start or methodology_start again: this review is kept beside the new one, which starts over the current units.";
 const object = (properties: Obj, required: string[]) => ({ type: "object", additionalProperties: false, required, properties });
 const WORK = DIR("The work_dir returned by open_source.");
 const REVIEW = DIR("The review_dir returned by section_start or methodology_start.");
@@ -83,6 +87,7 @@ export class PassageModule implements Module {
       if (name === "review_step") return await this.step(dir, args.attempt_id, args.tool, args.params);
       return await this.finish(dir);
     } catch (error) {
+      if (STALE.includes(message(error))) throw new ToolError(STALE_ADVICE);
       throw error instanceof ToolError ? error : new ToolError(message(error), (error as { details?: unknown })?.details ? { details: (error as any).details } : {});
     }
   }
@@ -104,9 +109,15 @@ export class PassageModule implements Module {
     const { dir: workDir, document, source } = await this.workspace.load(args.work_dir);
     const dir = kind === "section" ? path.join(workDir, "section") : path.join(workDir, "methodology", args.profile);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    let review: Review, state: Obj | null;
+    let review: Review, state: Obj | null, archived: string | null = null;
     if (fs.existsSync(this.files(dir).review)) ({ review, state } = this.read(dir));
     else { review = { kind, profile: kind === "section" ? "prose" : args.profile, language: args.language ?? "ko", workDir, job: null, jobs: 0, attempts: {} }; state = null; }
+    if (state && !current(document, state, review)) {
+      for (let n = 1; ; n++) if (!fs.existsSync(archived = `${dir}-previous-${n}`)) break;
+      fs.renameSync(dir, archived!);
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      review = { ...review, job: null, jobs: 0, attempts: {} }; state = null;
+    }
     if (args.language) review.language = args.language;
     if (!review.job) {
       review.jobs++; review.job = `scan-${review.jobs}`;
@@ -114,6 +125,7 @@ export class PassageModule implements Module {
     }
     this.write(dir, review, state!, source.name);
     return { review_dir: dir, kind, profile: review.profile, language: review.language, traversal: review.job,
+      ...(archived ? { archived_previous: archived } : {}),
       units: units(document, state!, review), report: this.files(dir).report,
       next: "Open units with review_open_unit (any order). For each attempt, read the contract's system text and skill, call "
         + "read_segment first through review_step, then save findings and finish_segment. A subagent per unit keeps contexts apart." };
@@ -165,6 +177,12 @@ export class PassageModule implements Module {
     return { traversal: closed, status, candidates: latestCandidates(next).length,
       summary: summary(review, next, this.files(dir).report), show: SHOW, report: this.files(dir).report };
   }
+}
+
+/** Whether a review's frozen units still match the source and its structure. */
+function current(document: Obj, state: Obj, review: Review): boolean {
+  try { passagePlan(document, state, review.kind === "section" ? "prose" : review.profile, true); return true; }
+  catch (error) { if (STALE.includes(message(error))) return false; throw error; }
 }
 
 function units(document: Obj, state: Obj, review: Review): Obj[] {

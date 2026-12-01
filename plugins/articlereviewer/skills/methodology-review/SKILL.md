@@ -12,7 +12,9 @@ calculator, data replay or fetching of cited papers.
 
 ## Workflow
 
-1. `open_source` with the file's absolute path; keep `work_dir`.
+1. `open_source` with the file's absolute path and `language`; keep `work_dir`. Show its `summary`
+   as returned: it says where the headings, abstract, notes and bibliography were found. If any of
+   that is wrong, correct it with `source_structure` (block IDs are in `structure.md`) before going on.
 2. `methodology_start` with `work_dir`, `profile` and `language`. Choose the profile that matches
    the study; a different profile is a separate review in its own folder
    (`<work_dir>/methodology/<profile>/`).

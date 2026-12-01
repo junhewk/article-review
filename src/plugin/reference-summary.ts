@@ -35,6 +35,8 @@ const LABELS = {
       ["A matching bibliographic record is not proof", "서지 기록이 일치해도 원문 내용이나 인용의 실질적 뒷받침을 증명하지 않습니다."],
       ["Missing, failed, ambiguous and unindexed records", "기록이 없거나, 조회가 실패했거나, 모호하거나, 색인되지 않은 항목은 미확인일 뿐 조작되거나 존재하지 않는다는 증거가 아닙니다."],
       ["Reading this report makes no lookup", "보고서를 읽는 것만으로는 조회하지 않습니다. 조회는 항목으로 만든 URL에 한 번씩 따로 요청합니다."],
+      ["The bibliography was found by the form of its entries", "참고문헌 제목 없이 항목의 형식으로 찾은 참고문헌입니다. 시작 위치를 확인하세요."],
+      ["The bibliography's place was set by the agent", "참고문헌 위치는 에이전트가 정했습니다."],
     ] as Array<[string, string]>,
   },
   en: {

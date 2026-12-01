@@ -15,7 +15,7 @@ export function clip(value: unknown, max: number): string {
 }
 
 /** Join blocks with blank lines; a block may be several lines. Empty blocks drop out. */
-export function blocks(...parts: Array<string | string[] | false | null | undefined>): string {
+export function blocks(...parts: Array<string | Array<string | false | null | undefined> | false | null | undefined>): string {
   return parts.map(part => Array.isArray(part) ? part.filter(Boolean).join("\n") : part || "").filter(Boolean).join("\n\n");
 }
 

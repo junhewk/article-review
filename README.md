@@ -55,6 +55,25 @@ Results are written in Korean (`ko`, the default) or English (`en`); say which y
 Each module shows a short summary in the conversation, one line per item, and writes the details
 to a file beside the source. The examples below are synthetic.
 
+**Opening a source.** `open_source` reports where it found the parts every module relies on. A
+paper need not have an "Abstract" or "References" heading. Headings come from the file's styles,
+PDF typography, or a short capitalised or numbered line. A bibliography without a heading is found
+by its entries' form. PDF notes are found in the small type at the foot of pages, and running heads
+and footers are left out. If something is wrong, the agent corrects it with `source_structure`,
+and every module uses the correction.
+
+```text
+**Source structure** (PDF · 14 pages · 175 blocks)
+
+- 14 headings: A TITLE SET LARGE · ABSTRACT · INTRODUCTION · Definitions · 10 more
+- Abstract: seg-00004–seg-00009 (label)
+- 12 notes (small type at the foot of PDF pages)
+- Bibliography not found
+- Left out: 27 running heads, footers and page numbers
+
+If any of this is wrong, correct it with source_structure. Block by block: …/structure.md
+```
+
 **Argument draft** (skill `argument-draft`). The summary is a premise-conclusion reconstruction.
 Every proposition is one line, and premises come before what they support. A conclusion is marked
 `∴` with the lines it rests on, and named thought experiments and analogies sit beside their
@@ -139,6 +158,7 @@ Full report (claims, reasons, component evidence, source passages): …/citation
 ```text
 paper.pdf.articlereviewer/
   source.json                  path, hash, format
+  structure.md, structure.json every block's part; the agent's corrections
   argument/draft-N/            draft.md, backbone.json, session.json
   section/                     report.md, state.json
   methodology/<profile>/       report.md, state.json
@@ -148,7 +168,8 @@ paper.pdf.articlereviewer/
 
 The `.md` files are for reading. The JSON files are the full records. Running a module again
 updates its files: a new argument draft gets its own folder, and a review can be continued or
-started over.
+started over. When a structure correction changes a review's units or the bibliography, the
+earlier review or check is kept as `<folder>-previous-N` and a new one starts.
 
 ## How it works
 

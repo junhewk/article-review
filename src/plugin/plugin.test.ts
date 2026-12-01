@@ -76,6 +76,44 @@ test("open_source makes one work folder beside the source, reuses it, and keeps 
   assert.match((await rejected(server.call("draft_start", { work_dir: root }))).error, /call open_source first/);
 });
 
+test("open_source shows the structure it found; source_structure corrects it and every module reads the correction", async t => {
+  const entries = ["Smith J. Reminders. Test Journal. 2020;1:1-3.", "Jones K. Clinics. Test Journal. 2021;2:4-6.",
+    "Lee H. Ferries. Transp Rev. 2019;3(2):7-9.", "Park S. Visits. Oxford: Oxford University Press; 2018.",
+    "Kim Y. Timetables. Health Serv Res. 2017;4:10-12. doi:10.1234/test-five"];
+  const { file, server } = setup(t, ["# A synthetic clinic note", "Reminders reduced missed visits (Smith 2020; Jones 2021).",
+    "## Conclusion", "They should be adopted where conditions match.", ...entries].join("\n\n"));
+  const opened = await server.call("open_source", { path: file });
+  const structureFile = path.join(opened.work_dir, "structure.md");
+  assert.equal(opened.summary, ["**원문 구조** (MARKDOWN · 블록 9개)", "",
+    "- 제목 2개: A synthetic clinic note · Conclusion", "- 초록 표시 없음: 전부 본문으로 읽습니다",
+    "- 참고문헌: seg-00005부터, 블록 5개 (내용으로 추정, 확인 필요)", "",
+    `틀린 곳은 source_structure로 고칠 수 있습니다. 블록별 판정: ${structureFile}`].join("\n"));
+  assert.match(opened.show, /exactly as written/);
+  assert.match(fs.readFileSync(structureFile, "utf8"), /- seg-00005 · heading:Conclusion\/lines:9-9 · 참고문헌 \(내용으로 추정, 확인 필요\) · Smith J\. Reminders/);
+  const references = await server.call("references_check", { work_dir: opened.work_dir });
+  assert.equal(references.referenceCount, 5);
+  assert.match(references.summary, /- 참고문헌 제목 없이 항목의 형식으로 찾은 참고문헌입니다\./);
+  const review = await server.call("section_start", { work_dir: opened.work_dir });
+  assert.equal(review.units.length, 2);
+  // The agent leaves the conclusion out and marks the first entry as body; reviews begun before are kept.
+  assert.match((await rejected(server.call("source_structure", { work_dir: opened.work_dir, corrections: [{ from: "seg-00009", to: "seg-00001", section: "body" }] }))).error,
+    /seg-00009 comes after seg-00001/);
+  const corrected = await server.call("source_structure", { work_dir: opened.work_dir, language: "en",
+    corrections: [{ from: "seg-00004", section: "excluded" }, { from: "seg-00005", section: "body" }] });
+  assert.match(corrected.summary, /^\*\*Source structure\*\* \(MARKDOWN · 9 blocks\)\n\n- 2 headings: A synthetic clinic note · Conclusion\n/);
+  assert.match(corrected.summary, /\n- Bibliography: from seg-00006, 4 blocks \(inferred from content; check it\)\n- Left out: 1 block the agent left out\n/);
+  assert.equal((await server.call("references_check", { work_dir: opened.work_dir })).referenceCount, 4);
+  assert.match((await rejected(server.call("review_units", { review_dir: review.review_dir }))).error, /no longer match the source's structure/);
+  const again = await server.call("section_start", { work_dir: opened.work_dir });
+  assert.equal(again.archived_previous, `${review.review_dir}-previous-1`);
+  assert.ok(fs.existsSync(path.join(again.archived_previous, "state.json")));
+  assert.deepEqual(again.units.map((u: any) => u.title), ["A synthetic clinic note", "Conclusion"]);
+  // Corrections persist when the same file is opened again, and reset drops them.
+  assert.match((await server.call("open_source", { path: file })).summary, /Left out|제외/);
+  const reset = await server.call("source_structure", { work_dir: opened.work_dir, reset: true });
+  assert.doesNotMatch(reset.summary, /제외/);
+});
+
 test("DOC, HWP and HWPX sources open through their readers", async t => {
   const { root, server } = setup(t);
   for (const [name, bytes, format] of [["paper.doc", docFixture(docParagraphs, docFootnotes), "doc"], ["paper.hwp", hwpFixture(), "hwp"],
@@ -214,7 +252,7 @@ test("the MCP surface lists every tool once and returns rejections as tool error
   assert.equal(await handle(server, { jsonrpc: "2.0", method: "notifications/initialized" }), null);
   const list: any = await handle(server, { jsonrpc: "2.0", id: 2, method: "tools/list" });
   const names = list.result.tools.map((tool: any) => tool.name);
-  assert.deepEqual(names.slice(0, 7), ["open_source", "draft_start", "draft_outline", "draft_read_group", "draft_reading_status", "draft_submit", "draft_finish_incomplete"]);
+  assert.deepEqual(names.slice(0, 8), ["open_source", "source_structure", "draft_start", "draft_outline", "draft_read_group", "draft_reading_status", "draft_submit", "draft_finish_incomplete"]);
   assert.equal(new Set(names).size, names.length);
   for (const tool of list.result.tools.filter((tool: any) => tool.name.startsWith("draft_") && tool.name !== "draft_start"))
     assert.equal(tool.inputSchema.required[0], "draft_dir");

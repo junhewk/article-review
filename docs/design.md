@@ -11,10 +11,21 @@
   - References: `references.ts`, `citation-checks.ts` and `reference-review.ts`.
   - Citation content: `reference-agent.ts`, `scholarly.ts`, `reference-*` and `citation-*`.
 - **Readers**: `findings.ts`, `parsers.ts` and `pdf*.ts` (PDF, DOCX, XLSX, Markdown, text), plus
-  `src/document-plugins/` (DOC, HWP, HWPX).
+  `src/document-plugins/` (DOC, HWP, HWPX). For a PDF, `pdf-pages.ts` finds running heads,
+  footers and page numbers by repetition, notes in small type at the foot of pages, and raised
+  note numbers in the text (written `[^n]`, as DOCX notes are).
+- **Structure (`document-structure.ts`)**: one pass places headings, the abstract, the body,
+  notes, the bibliography and page furniture, from the format's own marks, PDF typography, the
+  text's form (capitals, numbering) and content (a run of entries dense in years and publication
+  details). Labels such as "Abstract" and "References" are one signal, not the only one. Every
+  kernel reads it through `structureOf(document)`; the host attaches it with the agent's
+  corrections (`source_structure`, kept in the work folder's `structure.json`).
 - **Plugin host (`src/plugin/`)**: one MCP server.
-  - `workspace.ts` opens sources and owns the work folder; `server.ts` routes tools and runs one
-    folder's calls in order; `network.ts` restricts fetches to the fixed scholarly hosts.
+  - `workspace.ts` opens sources, owns the work folder and the structure corrections; `server.ts`
+    routes tools and runs one folder's calls in order; `network.ts` restricts fetches to the fixed
+    scholarly hosts.
+  - A correction that changes a review's units or a bibliography keeps the earlier review or check
+    beside a new one (`<folder>-previous-N`); nothing is rewritten under it.
   - One module per review: `argument.ts`, `passages.ts`, `references.ts`, `citations.ts`. Each
     stores kernel state in the work folder and writes readable views.
   - Presentation (`present.ts` and `*-summary.ts`): every module's closing tool returns `summary`,
@@ -43,8 +54,10 @@ Removed, because they policed how the tools are used:
 Do not add them back.
 
 The contracts whose behaviour changed carry new versions: `argument-draft-3` (one-line
-propositions, titled material, no rule that every step reach the main claim), `passage-review-3`
-(one-line candidate titles) and `scholarly-derived-coverage-4`.
+propositions, titled material, no rule that every step reach the main claim), `passage-review-4`
+(one-line candidate titles; units over the document structure, notes as units of their own),
+`source-reading-groups-2` (groups over the document structure, notes last, furniture never read)
+and `scholarly-derived-coverage-4`.
 
 ## Tests and the recorded Python answers
 

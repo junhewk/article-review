@@ -55,8 +55,20 @@ export class ReferencesModule implements Module {
     const { dir: workDir, document, source } = await this.workspace.load(args.work_dir);
     const dir = path.join(workDir, "references"), file = path.join(dir, "state.json");
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    let state: Obj;
-    try { state = fs.existsSync(file) ? readJson(file) : referenceStart(document); }
+    let state: Obj, archived: string | null = null;
+    try {
+      const fresh = referenceStart(document);
+      state = fs.existsSync(file) ? readJson(file) : fresh;
+      // A corrected structure can change the bibliography: the earlier check and its lookups are kept beside a new one.
+      const entries = (s: Obj) => JSON.stringify((s.entries ?? []).map((e: Obj) => [e.reference_id, e.key, e.text]));
+      if (state !== fresh && entries(state) !== entries(fresh)) {
+        for (let n = 1; ; n++) if (!fs.existsSync(archived = `${dir}-previous-${n}`)) break;
+        fs.renameSync(dir, archived!);
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+        if (fs.existsSync(path.join(archived!, "meta.json"))) fs.copyFileSync(path.join(archived!, "meta.json"), path.join(dir, "meta.json"));
+        state = fresh;
+      }
+    }
     catch (error) { throw new ToolError(message(error)); }
     const save = (next: Obj) => { state = next; writeJson(file, next); };
     // The report's language: set by references_check, kept for the other tools.
@@ -71,19 +83,21 @@ export class ReferencesModule implements Module {
       } else if (name === "references_choose_identity") {
         save(referenceChooseIdentity(document, state, args.reference_id, args.lookup_id, args.candidate_key, args.reason));
       } else if (!fs.existsSync(file)) save(state);
+      if (!fs.existsSync(file)) save(state);
     } catch (error) {
       throw new ToolError(message(error));
     }
     const report = citationChecks(document, state);
     writeJson(path.join(dir, "report.json"), report);
     writePrivate(path.join(dir, "report.md"), markdown(report, source.name, language));
-    const outputs = { markdown: path.join(dir, "report.md"), json: path.join(dir, "report.json") };
+    const outputs: Obj = { markdown: path.join(dir, "report.md"), json: path.join(dir, "report.json") };
     if (name === "references_lookup") {
       const lookup = state.lookups.at(-1), entry = report.basic.entries.find((e: Obj) => e.referenceId === args.reference_id);
       return { lookup: { id: lookup.id, provider: lookup.provider, url: lookup.url, status: lookup.status, error: lookup.error ?? null },
         entryStatus: entry?.status ?? null, candidates: entry?.candidates.filter((c: Obj) => c.lookupId === lookup.id) ?? [], outputs };
     }
     if (name === "references_choose_identity") return { recorded: true, referenceId: args.reference_id, outputs };
+    if (archived) outputs.archived_previous = archived;
     return { referenceCount: report.mechanical.referenceCount, citationStyle: report.mechanical.citationStyle,
       parseConfidence: report.mechanical.parseConfidence, issues: report.mechanical.issues, warnings: report.mechanical.warnings,
       entries: report.basic.entries.map((e: Obj) => ({ referenceId: e.referenceId, status: e.status, text: e.text,

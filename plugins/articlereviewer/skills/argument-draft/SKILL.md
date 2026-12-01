@@ -13,7 +13,9 @@ whether the reconstruction is right.
 
 ## Workflow
 
-1. Call `open_source` with the file's absolute path. Keep `work_dir`.
+1. `open_source` with the file's absolute path and `language`; keep `work_dir`. Show its `summary`
+   as returned: it says where the headings, abstract, notes and bibliography were found. If any of
+   that is wrong, correct it with `source_structure` (block IDs are in `structure.md`) before going on.
 2. Call `draft_start` with `work_dir` and `language` (`ko` or `en`, usually the user's language).
    Its `instructions` are the drafting guide; follow them unless the user asks for something else.
 3. Call `draft_outline` with `after: null` (follow `nextCursor` if present).

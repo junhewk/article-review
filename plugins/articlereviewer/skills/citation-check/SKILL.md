@@ -21,7 +21,8 @@ task's contract and the packaged `reference-review` skill govern the tools.
 
 ## Workflow
 
-1. `open_source`, then `citations_start` with `work_dir` and `language`. Keep `citations_dir`.
+1. `open_source` (show its `summary`; correct a misplaced bibliography or notes with
+   `source_structure`), then `citations_start` with `work_dir` and `language`. Keep `citations_dir`.
 2. `citations_status` shows the links, what is prepared or assessed, any open checkpoint, and a
    suggested next step.
 3. `citations_task` opens a stage (`index`, or `prepare`/`assess` with `link_id`). It returns
