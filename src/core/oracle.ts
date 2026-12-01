@@ -1,0 +1,124 @@
+/**
+ * Test support: what the original Python core answered for the comparison tests.
+ *
+ * The kernels were ported from a Python core that no longer exists. Its answers were recorded
+ * before it went: one gzipped JSON file per test file under test/oracle/, keyed by the SHA-256 of
+ * each case's JSON text, with this checkout's path and each temporary directory written as
+ * placeholders. A test sends the same cases it always did and is checked against the recorded
+ * answer. A case with no recorded answer fails. New cases cannot be recorded: when a kernel's
+ * behaviour changes on purpose, replace the affected comparison with an explicit assertion.
+ */
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+
+export const repo = fileURLToPath(new URL("../..", import.meta.url));
+const stores = { repo: path.join(repo, "test", "oracle") };
+
+/** Python's output for a command line a test ran (recorded, as the oracle's answers are). */
+export const python = (args: string[], input?: string): string => replay([{ python: args, input: input ?? null }])[0] as string;
+
+export const oracle = (cases: object[]): any[] => replay(cases);
+
+/**
+ * Like oracle, but a "core" case with raw: true answers {json}: the result as Python's json.dumps
+ * text (ensure_ascii=False). Compare it with dumps(mine, { ensureAscii: false }); JSON.parse would
+ * move integer-like keys to the front of an object and hide a difference in their order.
+ */
+export const oracleRaw = (cases: object[]): any[] => oracle(cases.map(c => ({ ...c, raw: true })));
+
+/** The test file that asked, from the call stack: its recording's name. */
+function caller(): string {
+  for (const line of (new Error().stack ?? "").split("\n")) {
+    const m = /((?:file:\/\/\/|[A-Za-z]:[\\/]|\/)[^\n()]+?\.test\.[cm]?[jt]s)/.exec(line);
+    if (m) return path.relative(repo, m[1].startsWith("file://") ? fileURLToPath(m[1]) : m[1]);
+  }
+  throw Error("oracle: called from outside a test file");
+}
+
+/**
+ * The paths in a case that change from one checkout or run to the next: this checkout, and each
+ * temporary directory, in the order they appear. Keys and recorded answers hold <path:N> for them.
+ */
+const portable = (p: string) => process.platform === "win32" ? p.replaceAll("\\", "/") : p;
+const drivePath = (p: string) => /^[A-Za-z]:[\\/]/.test(p);
+const TMP = new RegExp(portable(os.tmpdir()).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/[^/\"'\\\\\\s]+", "g");
+function placesIn(text: string): string[] {
+  return [portable(repo).replace(/\/$/, ""), ...new Set(text.match(TMP) ?? [])];
+}
+const encode = (text: string, places: string[]) => places.reduce((t, p, i) => t.split(p).join(`<path:${i}>`), text);
+const decode = (text: string, places: string[]) => places.reduce((t, p, i) => t.split(`<path:${i}>`).join(p), text);
+
+type Recording = Record<string, unknown>;
+const loaded = new Map<string, Recording>();
+function recordingFor(store: keyof typeof stores, test: string): [string, Recording] {
+  const file = path.join(stores[store], test.replace(/[\\/]/g, "__") + ".json.gz");
+  let got = loaded.get(file);
+  if (!got) {
+    got = fs.existsSync(file) ? JSON.parse(gunzipSync(fs.readFileSync(file)).toString("utf8")) as Recording : {};
+    loaded.set(file, got);
+  }
+  return [file, got];
+}
+
+/**
+ * What a batch of cases can see and change besides its text: the files in the temporary
+ * directories it names. Their contents are part of each case's key (Python read them), and the
+ * files Python wrote or removed were recorded with the answers and are written again on replay.
+ */
+function files(places: string[]): Map<string, Buffer> {
+  const found = new Map<string, Buffer>();
+  const walk = (at: string) => {
+    let stat: fs.Stats;
+    try { stat = fs.lstatSync(at); } catch { return; }
+    if (stat.isDirectory()) for (const name of fs.readdirSync(at).sort()) walk(path.join(at, name));
+    else if (stat.isFile()) found.set(portable(at), fs.readFileSync(at));
+  };
+  for (const place of places) walk(place);
+  return found;
+}
+const digest = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
+
+type Entry = { answer: unknown; wrote?: Record<string, string>; removed?: string[] };
+type Batch = { store: keyof typeof stores; file: string; got: Recording; places: string[][]; keys: string[] };
+
+function batch(cases: object[]): Batch {
+  const test = caller(), store = "repo" as const;
+  const [file, got] = recordingFor(store, test);
+  // Only filesystem values change separators; regexes and manuscript text keep their bytes.
+  const texts = cases.map(c => JSON.stringify(c, (_key, value) => {
+    if (typeof value === "string" && drivePath(value)) return portable(value);
+    if (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).some(drivePath))
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [portable(key), item]));
+    return value;
+  })), places = texts.map(placesIn);
+  const seen = files([...new Set(places.flatMap(p => p.slice(1)))].sort());
+  const keys = texts.map((text, i) => {
+    const state = [...seen].filter(([f]) => places[i].slice(1).some(p => f === p || f.startsWith(p + "/")))
+      .map(([f, data]) => `${encode(f, places[i])} ${digest(data)}`);
+    return digest(encode(text, places[i]) + (state.length ? "\n" + state.join("\n") : ""));
+  });
+  return { store, file, got, places, keys };
+}
+
+function replay(cases: object[]): unknown[] {
+  const b = batch(cases);
+  const entries = b.keys.map((key, i) => {
+    if (!Object.hasOwn(b.got, key)) {
+      throw Error(`oracle: no recorded Python answer in ${path.relative(repo, b.file)} for ${JSON.stringify(cases[i]).slice(0, 160)} (or the files in its temporary directories are not the ones Python saw)`);
+    }
+    return b.got[key] as Entry;
+  });
+  // What Python wrote, as if it had run (every case of a batch holds the batch's files, written again).
+  entries.forEach((e, i) => {
+    for (const [f, data] of Object.entries(e.wrote ?? {})) { const at = decode(f, b.places[i]); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, Buffer.from(data, "base64")); }
+    for (const f of e.removed ?? []) fs.rmSync(decode(f, b.places[i]), { force: true });
+  });
+  // A fresh copy, with this run's paths: a test may change what it was given.
+  return entries.map((e, i) => e.answer === undefined ? e.answer : JSON.parse(decode(JSON.stringify(e.answer), b.places[i]),
+    (key, value) => process.platform === "win32" && typeof value === "string"
+      ? value.replace(/\b[A-Za-z]:\/[^\s"'<>]+/g, p => key === "json" ? JSON.stringify(path.normalize(p)).slice(1, -1) : path.normalize(p)) : value));
+}

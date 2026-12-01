@@ -1,0 +1,219 @@
+{
+  "origin": "Public c01 actual pi failure, protocol 47, component-reference-20261026-01; no private manuscript or scoring keys.",
+  "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7611074/",
+  "originalError": "Map every saved selection to at least one claim component",
+  "claim": "OpenSAFELY 연구의 완전보정 모형에서는 현재 흡연자의 COVID-19 사망 위험비가 평생 흡연한 적 없는 사람에 비해 0.89였다. 그러나 연구진은 보정에 흡연 효과의 매개변수일 수 있는 동반질환이 포함되어 있어, 이 값을 흡연의 인과적 보호 효과로 해석할 수 없다고 설명했다[1].",
+  "reference": "[1] Williamson EJ, Walker AJ, Bhaskaran K, et al. Factors associated with COVID-19-related death using OpenSAFELY. Nature. 2020;584:430-436. doi:10.1038/s41586-020-2521-4. 공개 열람 본문은 저자원고 제목 OpenSAFELY: factors associated with COVID-19 death in 17 million patients, PMCID PMC7611074 버전이다.",
+  "blocks": [
+    {
+      "id": "p10",
+      "locator": "JATS/body/paragraph:10",
+      "text": "Both current and former smoking were associated with higher risk in models adjusted for age and sex only, but in the fully adjusted model current smoking was associated with a lower risk (fully adjusted HR 0.89, CI 0.82-0.97), concurring with lower than expected smoking prevalences in previous studies among hospitalised patients in China,10 France11 and the USA.19 We further explored this post-hoc by adding covariates individually to the age, sex and smoking model, and found the change in HR to be largely driven by adjustment for chronic respiratory disease (HR 0.98, 0.90-1.06 after adjustment). This and other comorbidities could be consequences of smoking, highlighting that the fully adjusted smoking HR cannot be interpreted causally due to the inclusion of factors likely to mediate smoking effects. We therefore then fitted a model adjusted for demographic factors only (age, sex, deprivation, ethnicity), which showed a non-significant positive HR for current smoking (HR 1.07, 0.98-1.18). This does not support any postulated protective effect of nicotine 9,20 but suggests that any increased risk with current smoking is likely to be small, and will need to be clarified as the epidemic progresses and more data accumulate."
+    },
+    {
+      "id": "p11",
+      "locator": "JATS/body/paragraph:11",
+      "text": "We similarly explored the change in the hypertension HR (from 1.09, 1.05-1.14 adjusted for age and sex to 0.89, 0.85-0.93 with all covariates included), and found diabetes and obesity to be principally responsible for this reduction (HR 0.97, 0.92-1.01 adjusted for age, sex, diabetes, obesity). Given the strong association between blood pressure and age we then examined an interaction between these variables; this revealed strong evidence of interaction (p<0.001) with hypertension associated with higher risk up to age 70 years and lower risk at older ages (adjusted HRs 3.10 [1.69-5.70], 2.73 [1.96-3.81], 2.07 [1.73-2.47], 1.32 [1.17-1.50], 0.94 [0.86-1.02], 0.73 [0.69-0.78] for ages 18-<40, 40-<50, 50-<60, 60-<70, 70-<80 and >80 respectively). The reasons for the inverse association between hypertension and mortality in older individuals are unclear and warrant further investigation including detailed examination by frailty, comorbidity and drug exposures in this age group."
+    },
+    {
+      "id": "table-row-196",
+      "locator": "JATS/table:T2/row:17",
+      "text": "Table 2 Hazard Ratios (HRs) and 95% confidence intervals (CI) for COVID-19 death\nCharacteristic | Category | COVID-19 Death HR (95% CI) | \n |  | Age-sex adj | Fully adj\n | Current | 1.14 (1.05-1.23) | 0.89 (0.82-0.97)\nModels adjusted for age using a 4-knot cubic spline age spline, except for estimation of age group hazard ratios. * Ethnicity hazard ratios estimated from a model restricted to those with recorded ethnicity. ** OCS = oral corticosteroids. Recent OCS use defined as in the year before baseline. *** HbA1c classification based on latest measure within 15 months before baseline. **** GFR = glomerular filtration rate in ml/min/1.73m2, based on most recent serum creatinine measure"
+    },
+    {
+      "id": "table-row-208",
+      "locator": "JATS/table:T2/row:29",
+      "text": "Table 2 Hazard Ratios (HRs) and 95% confidence intervals (CI) for COVID-19 death\nCharacteristic | Category | COVID-19 Death HR (95% CI) | \n |  | Age-sex adj | Fully adj\n | High bp or diagnosed hypertension | 1.09 (1.05-1.14) | 0.89 (0.85-0.93)\nModels adjusted for age using a 4-knot cubic spline age spline, except for estimation of age group hazard ratios. * Ethnicity hazard ratios estimated from a model restricted to those with recorded ethnicity. ** OCS = oral corticosteroids. Recent OCS use defined as in the year before baseline. *** HbA1c classification based on latest measure within 15 months before baseline. **** GFR = glomerular filtration rate in ml/min/1.73m2, based on most recent serum creatinine measure"
+    },
+    {
+      "id": "p31",
+      "locator": "JATS/body/paragraph:31",
+      "text": "Age, sex, body mass index (BMI; kg/m2), and smoking status were considered as potential risk factors. Where categorised, age groups were: 18-<40, 40-<50, 50-<60, 60-<70, 70-<80, 80+ years. BMI was ascertained from weight measurements within the last 10 years, restricted to those taken when the patient was over 16 years old. Obesity was grouped using categories derived from the World Health Organisation classification of BMI: no evidence of obesity <30 kg/m2; obese I 30-34.9; obese II 35-39.9; obese III 40+. Smoking status was grouped into current, former and never smokers."
+    },
+    {
+      "id": "table-row-194",
+      "locator": "JATS/table:T2/row:15",
+      "text": "Table 2 Hazard Ratios (HRs) and 95% confidence intervals (CI) for COVID-19 death\nCharacteristic | Category | COVID-19 Death HR (95% CI) | \n |  | Age-sex adj | Fully adj\nSmoking | Never | 1.00 (ref) | 1.00 (ref)\nModels adjusted for age using a 4-knot cubic spline age spline, except for estimation of age group hazard ratios. * Ethnicity hazard ratios estimated from a model restricted to those with recorded ethnicity. ** OCS = oral corticosteroids. Recent OCS use defined as in the year before baseline. *** HbA1c classification based on latest measure within 15 months before baseline. **** GFR = glomerular filtration rate in ml/min/1.73m2, based on most recent serum creatinine measure"
+    }
+  ],
+  "registration": {
+    "dimensions": [
+      {
+        "kind": "assertion",
+        "status": "present",
+        "quote": "OpenSAFELY 연구의 완전보정 모형에서는 현재 흡연자의 COVID-19 사망 위험비가 평생 흡연한 적 없는 사람에 비해 0.89였다. 그러나 연구진은 보정에 흡연 효과의 매개변수일 수 있는 동반질환이 포함되어 있어, 이 값을 흡연의 인과적 보호 효과로 해석할 수 없다고 설명했다",
+        "reason": "원고의 핵심 주장은 완전보정 모형에서 현재 흡연자의 HR이 0.89이며, 연구진이 이를 인과적 보호 효과로 해석할 수 없다고 설명했다는 것"
+      },
+      {
+        "kind": "quantity",
+        "status": "present",
+        "quote": "위험비가 평생 흡연한 적 없는 사람에 비해 0.89였다",
+        "reason": "구체적 수치 HR 0.89가 명시됨"
+      },
+      {
+        "kind": "comparator",
+        "status": "present",
+        "quote": "평생 흡연한 적 없는 사람에 비해",
+        "reason": "비교 기준군이 '평생 흡연한 적 없는 사람'(never smokers)으로 명시됨"
+      },
+      {
+        "kind": "population_context",
+        "status": "present",
+        "quote": "OpenSAFELY 연구의",
+        "reason": "연구 대상/상황으로 OpenSAFELY 연구가 명시됨. 구체적인 표본 크기·지역 등은 이 구절에 없음"
+      },
+      {
+        "kind": "method_conditions",
+        "status": "present",
+        "quote": "완전보정 모형에서는",
+        "reason": "분석 모형 조건으로 '완전보정 모형'(fully adjusted model)이 명시됨"
+      },
+      {
+        "kind": "certainty",
+        "status": "present",
+        "quote": "보정에 흡연 효과의 매개변수일 수 있는 동반질환이 포함되어 있어, 이 값을 흡연의 인과적 보호 효과로 해석할 수 없다고 설명했다",
+        "reason": "인과 해석 유보의 이유(매개변수 포함)와 결론(인과적 보호 효과로 해석 불가)이 명시됨"
+      },
+      {
+        "kind": "other",
+        "status": "not_stated",
+        "quote": "",
+        "reason": "위 여섯 차원 외에 원고 구절에 추가 인용 내용이 없음"
+      }
+    ]
+  },
+  "componentIds": {
+    "cmp-01ea26289c6761d39ba9d6b6": "assertion",
+    "cmp-baf62d5a85189890c7359a43": "quantity",
+    "cmp-8e4bcf44436b3fa1c73560e6": "comparator",
+    "cmp-cc52ec095b17316976ad27d5": "population_context",
+    "cmp-484007d21a83da24b8138cf3": "method_conditions",
+    "cmp-c14b8d41af1a9a2054f4f0cd": "certainty",
+    "cmp-32b4ba30595a2f481c04c9c8": "other"
+  },
+  "originalSubmission": {
+    "verdict": "supported",
+    "reason": "원고 seg-00002의 모든 요소가 등록 본문에서 직접 확인되었다. (1) 수치: p10과 Table 2 row 17에서 완전보정 모형의 현재 흡연자 HR 0.89(0.82-0.97) 확인. (2) 비교군: Table 2 row 15에서 \"Smoking | Never | 1.00 (ref)\"로 기준군이 평생 흡연한 적 없는 사람임을 확인. (3) 모형 조건: p10에서 \"fully adjusted model\" 확인. (4) 대상: 본 논문 자체가 OpenSAFELY 연구. (5) 인과 해석 유보: p10에서 \"This and other comorbidities could be consequences of smoking, highlighting that the fully adjusted smoking HR cannot be interpreted causally due to the inclusion of factors likely to mediate smoking effects\" 확인. 원고의 \"인과적 보호 효과로 해석할 수 없다\"는 표현에서 \"보호\"는 원문에 명시적으로 \"causal protective effect\"으로 쓰이지는 않았으나, HR 0.89<1.0의 방향과 같은 문단의 \"This does not support any postulated protective effect of nicotine\" 문맥을 고려하면 선의의 요약으로 적절하다.",
+    "limits": "- 바인딩은 machine_match(기계 식별)이며 리뷰어 확인이 아니다.\n- 확보한 fulltext는 XML 본문·표·캡션 텍스트를 보존하며, 이미지와 외부 부록 파일은 미검증이다.\n- 원고 구절에 표본 크기(17,278,392명), 지역(England), 데이터 소스(TPP SystmOne) 등 구체적 인구 특성은 명시되지 않았으나, 원고가 \"OpenSAFELY 연구\"로 연구명을 명시한 것은 정확하다.\n- 원응답(lookup-3) 열람과 등록 블록 열람을 구별하며, 본 근거는 모두 등록 블록에서 읽은 것이다.",
+    "coverage": [
+      {
+        "referenceId": "ref-0001",
+        "verdict": "supported",
+        "reason": "p10, Table 2 row 15, Table 2 row 17, p31에서 원고의 수치(HR 0.89), 비교군(never smokers), 모형(fully adjusted), 인과 해석 유보(mediation)가 모두 직접 확인됨",
+        "evidence": [
+          {
+            "selectionId": "sel-37225f8fbdee2242b451d4b0"
+          },
+          {
+            "selectionId": "sel-61405d70fb078c9e77118074"
+          },
+          {
+            "selectionId": "sel-041f612424214d69d4fbcb2f"
+          },
+          {
+            "selectionId": "sel-cdd2f9b0d32811047b2cea89"
+          }
+        ]
+      }
+    ],
+    "components": [
+      {
+        "componentId": "cmp-01ea26289c6761d39ba9d6b6",
+        "verdict": "supported",
+        "reason": "p10에서 완전보정 모형 현재 흡연자 HR 0.89, 동반질환 매개변수 포함으로 인과 해석 불가 설명이 모두 확인됨",
+        "evidence": [
+          {
+            "referenceId": "ref-0001",
+            "selectionId": "sel-37225f8fbdee2242b451d4b0"
+          }
+        ]
+      },
+      {
+        "componentId": "cmp-baf62d5a85189890c7359a43",
+        "verdict": "supported",
+        "reason": "p10과 Table 2 row 17에서 fully adjusted HR 0.89(0.82-0.97) 확인",
+        "evidence": [
+          {
+            "referenceId": "ref-0001",
+            "selectionId": "sel-37225f8fbdee2242b451d4b0"
+          },
+          {
+            "referenceId": "ref-0001",
+            "selectionId": "sel-041f612424214d69d4fbcb2f"
+          }
+        ]
+      },
+      {
+        "componentId": "cmp-8e4bcf44436b3fa1c73560e6",
+        "verdict": "supported",
+        "reason": "Table 2 row 15에서 'Smoking | Never | 1.00 (ref)'로 기준군이 never smokers임을 확인",
+        "evidence": [
+          {
+            "referenceId": "ref-0001",
+            "selectionId": "sel-61405d70fb078c9e77118074"
+          }
+        ]
+      },
+      {
+        "componentId": "cmp-cc52ec095b17316976ad27d5",
+        "verdict": "supported",
+        "reason": "본 논문은 OpenSAFELY 플랫폼 기반 연구이며, p10은 이 연구의 결과 서술",
+        "evidence": [
+          {
+            "referenceId": "ref-0001",
+            "selectionId": "sel-37225f8fbdee2242b451d4b0"
+          }
+        ]
+      },
+      {
+        "componentId": "cmp-484007d21a83da24b8138cf3",
+        "verdict": "supported",
+        "reason": "p10에서 'fully adjusted model' 명시, Table 2에 'Fully adj' 열 존재",
+        "evidence": [
+          {
+            "referenceId": "ref-0001",
+            "selectionId": "sel-37225f8fbdee2242b451d4b0"
+          },
+          {
+            "referenceId": "ref-0001",
+            "selectionId": "sel-041f612424214d69d4fbcb2f"
+          }
+        ]
+      },
+      {
+        "componentId": "cmp-c14b8d41af1a9a2054f4f0cd",
+        "verdict": "supported",
+        "reason": "p10에서 'cannot be interpreted causally due to the inclusion of factors likely to mediate smoking effects' 확인. 원고의 '보호' 추가는 HR<1.0 방향과 같은 문단 'protective effect of nicotine' 문맥에서 선의의 요약으로 적절",
+        "evidence": [
+          {
+            "referenceId": "ref-0001",
+            "selectionId": "sel-37225f8fbdee2242b451d4b0"
+          }
+        ]
+      }
+    ],
+    "question": null
+  },
+  "selectors": {
+    "sel-37225f8fbdee2242b451d4b0": {
+      "blockId": "p10",
+      "kind": "block",
+      "quote": "Both current and former smoking were associated with higher risk in models adjusted for age and sex only, but in the fully adjusted model current smoking was associated with a lower risk (fully adjusted HR 0.89, CI 0.82-0.97), concurring with lower than expected smoking prevalences in previous studies among hospitalised patients in China,10 France11 and the USA.19 We further explored this post-hoc by adding covariates individually to the age, sex and smoking model, and found the change in HR to be largely driven by adjustment for chronic respiratory disease (HR 0.98, 0.90-1.06 after adjustment). This and other comorbidities could be consequences of smoking, highlighting that the fully adjusted smoking HR cannot be interpreted causally due to the inclusion of factors likely to mediate smoking effects. We therefore then fitted a model adjusted for demographic factors only (age, sex, deprivation, ethnicity), which showed a non-significant positive HR for current smoking (HR 1.07, 0.98-1.18). This does not support any postulated protective effect of nicotine 9,20 but suggests that any increased risk with current smoking is likely to be small, and will need to be clarified as the epidemic progresses and more data accumulate."
+    },
+    "sel-041f612424214d69d4fbcb2f": {
+      "blockId": "table-row-196",
+      "kind": "line",
+      "quote": " | Current | 1.14 (1.05-1.23) | 0.89 (0.82-0.97)"
+    },
+    "sel-cdd2f9b0d32811047b2cea89": {
+      "blockId": "p31",
+      "kind": "block",
+      "quote": "Age, sex, body mass index (BMI; kg/m2), and smoking status were considered as potential risk factors. Where categorised, age groups were: 18-<40, 40-<50, 50-<60, 60-<70, 70-<80, 80+ years. BMI was ascertained from weight measurements within the last 10 years, restricted to those taken when the patient was over 16 years old. Obesity was grouped using categories derived from the World Health Organisation classification of BMI: no evidence of obesity <30 kg/m2; obese I 30-34.9; obese II 35-39.9; obese III 40+. Smoking status was grouped into current, former and never smokers."
+    },
+    "sel-61405d70fb078c9e77118074": {
+      "blockId": "table-row-194",
+      "kind": "line",
+      "quote": "Smoking | Never | 1.00 (ref) | 1.00 (ref)"
+    }
+  }
+}

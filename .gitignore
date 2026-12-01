@@ -7,3 +7,5 @@ node_modules/
 server/
 # Work folders the plugin writes beside a source file.
 *.articlereviewer/
+# Private patterns the build refuses to bundle (one regular expression per line).
+.private-patterns
