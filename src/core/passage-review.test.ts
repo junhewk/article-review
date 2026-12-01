@@ -38,8 +38,14 @@ const theirs = (r: any): Got => "json" in r ? { json: r.json }
     : r.type === "ReviewError" ? { error: r.error, type: r.type } : { type: "other" };
 
 let compared = 0;
-/** A trajectory: each call runs here at once, and check() sends every call to Python in one batch. */
+/**
+ * A trajectory: each call runs here at once. With oracle, check() also compares every call with the
+ * recorded Python answers in one batch. Trajectories that thread this repository's own states (which
+ * differ from Python's on purpose: free traversal, every finding a candidate, no reviewer actions)
+ * run without it; their rejections are still asserted call by call.
+ */
 class Run {
+  constructor(private readonly oracle = false) {}
   private steps: { fn: string; kw: Obj; got: Got; label: string }[] = [];
   call(fn: string, kw: Obj, label = fn): Got {
     const got = mine(fn, kw);
@@ -59,6 +65,7 @@ class Run {
     return got;
   }
   check(): void {
+    if (!this.oracle) return;
     const want = oracleRaw(this.steps.map(s => ({ op: "core", module: "passage_review", function: s.fn, args: [], kwargs: s.kw }))).map(theirs);
     this.steps.forEach((s, i) => {
       const { value: _value, ...got } = s.got;
@@ -101,7 +108,7 @@ const ROWS: ([string, string] | [string, string, string])[] = [
 const doc = document(ROWS, "cd".repeat(32));
 
 test("the contract and the packaged skill match the Python core's, ko and en", () => {
-  const run = new Run();
+  const run = new Run(true);
   for (const kw of [{}, { mode: "scan" }, { mode: "reconsider" }, { language: "en" }, { mode: "reconsider", language: "en" }, { mode: "x" }, { mode: null }]) {
     run.ok("passage_contract", kw, `contract ${JSON.stringify(kw)}`);
   }
@@ -133,7 +140,7 @@ test("splitlines(keepends=True) as Python breaks lines", () => {
 });
 
 test("passage_plan covers varied documents as the Python core does", () => {
-  const run = new Run();
+  const run = new Run(true);
   const plans: Obj[] = [
     doc,
     // The Python test's document: abstract last, a 13,500-character Hangul+emoji block in three spans.
@@ -155,17 +162,18 @@ test("passage_plan covers varied documents as the Python core does", () => {
   ];
   for (const [i, d] of plans.entries()) run.ok("passage_plan", { document: d }, `plan ${i}`);
   run.ok("passage_plan", { document: plans[1], state: null }, "plan with an explicit null state");
-  const state = run.ok("passage_start", { document: plans[1], state: null, job_id: "10", action: "passage_scan" }, "start for plan");
-  run.ok("passage_plan", { document: plans[1], state }, "plan of a started state");
-  run.fails("passage_plan", { document: { ...plans[1], sha256: "changed" }, state }, "Passage source or contract changed");
-  run.fails("passage_plan", { document: document([["paragraph", "더 긴 본문"]]), state }, "Frozen passage coverage differs");
-  run.fails("passage_plan", { document: plans[1], state: { ...state, version: "passage-review-0" } }, "Passage source or contract changed");
-  run.fails("passage_plan", { document: plans[1], state: { ...state, units: state.units.slice(1) } }, "Frozen passage coverage differs");
-  // A stored plan's excluded and warnings are served as stored; units must match.
-  run.ok("passage_plan", { document: plans[1], state: { ...state, excluded: [], warnings: ["저장된 경고"] } }, "plan of a stored state's own lists");
-  run.fails("passage_plan", { document: plans[1], state: "x" }, null);
-  run.fails("passage_plan", { document: { sha256: "x" } }, null);
   run.check();
+  const local = new Run();
+  const state = local.ok("passage_start", { document: plans[1], state: null, job_id: "10", action: "passage_scan" }, "start for plan");
+  local.ok("passage_plan", { document: plans[1], state }, "plan of a started state");
+  local.fails("passage_plan", { document: { ...plans[1], sha256: "changed" }, state }, "Passage source or contract changed");
+  local.fails("passage_plan", { document: document([["paragraph", "더 긴 본문"]]), state }, "Frozen passage coverage differs");
+  local.fails("passage_plan", { document: plans[1], state: { ...state, version: "passage-review-0" } }, "Passage source or contract changed");
+  local.fails("passage_plan", { document: plans[1], state: { ...state, units: state.units.slice(1) } }, "Frozen passage coverage differs");
+  // A stored plan's excluded and warnings are served as stored; units must match.
+  local.ok("passage_plan", { document: plans[1], state: { ...state, excluded: [], warnings: ["저장된 경고"] } }, "plan of a stored state's own lists");
+  local.fails("passage_plan", { document: plans[1], state: "x" }, null);
+  local.fails("passage_plan", { document: { sha256: "x" } }, null);
 });
 
 const proposal = (selection: string, over: Obj = {}): Obj => ({
@@ -209,7 +217,10 @@ test("a whole scan, every tool and rejection, threaded through both cores", () =
   run.fails("passage_open_unit", open(state, "10", units[0], "fr"), "unsupported review language 'fr'");
   run.fails("passage_open_unit", open(null as any, "10", units[0]), null);
   let opened = run.ok("passage_open_unit", open(state, "10", units[0]), "open unit 0");
-  run.fails("passage_open_unit", open(opened.state, "10", units[0]), "This passage read was already attempted; no restart");
+  // Opening the same unit again starts another attempt beside the first.
+  const reopened = run.ok("passage_open_unit", open(opened.state, "10", units[0]), "reopen unit 0");
+  assert.notEqual(reopened.attemptId, opened.attemptId);
+  assert.equal(reopened.state.attempts.filter((a: Obj) => a.unitId === units[0]).length, 2);
   state = opened.state;
   const aid = opened.attemptId;
 
@@ -283,24 +294,28 @@ test("a whole scan, every tool and rejection, threaded through both cores", () =
   run.ok("passage_tool", save(proposal(inUnit, { title: "😀".repeat(4000) })), "a title of 4000 code points");
   run.fails("passage_tool", save(proposal(inUnit, { evidenceSelectionIds: Array(13).fill(inUnit) })), "Tool array too large");
   run.fails("passage_tool", save([proposal(inUnit)]), "Unexpected tool fields");
-  // The four gates that keep an observation, and limits/support/answer left out.
+  // Every classification is saved as a candidate; the classification is a label on it.
   for (const [support, authorAnswerStatus] of [["interpretation_only", "does_not_answer"], ["explicit_textual_difference", "uncertain"],
     ["unlicensed_inference", "answers"], ["external_or_data_judgment", "does_not_answer"]]) {
-    run.ok("passage_tool", save(proposal(inUnit, { support, authorAnswerStatus })), `observation ${support} ${authorAnswerStatus}`);
+    const labelled = run.ok("passage_tool", save(proposal(inUnit, { support, authorAnswerStatus })), `candidate ${support} ${authorAnswerStatus}`);
+    assert.equal(labelled.result.candidateId, "P1");
+    assert.deepEqual([labelled.state.candidates[0].support, labelled.state.candidates[0].authorAnswerStatus], [support, authorAnswerStatus]);
   }
   run.ok("passage_tool", save(omit(proposal(inUnit), "support", "authorAnswerStatus")), "support left out");
   run.ok("passage_tool", save(omit(proposal(inUnit), "limits"), "en"), "limits left out, en");
-  // Promoted questions, in the model's own key order; then observations.
+  // Candidates, in the model's own key order.
   const reordered = Object.fromEntries(Object.entries(omit(proposal(inUnit, { evidenceSelectionIds: [inUnit, whole, outside] }), "limits")).reverse());
   let saved = run.ok("passage_tool", save(reordered), "save P1");
   assert.deepEqual(saved.result, { candidateId: "P1", version: 1, reviewerDecision: false });
   state = saved.state;
   saved = run.ok("passage_tool", save(proposal(whole, { kind: "inconsistency", support: "unlicensed_inference" })), "save P2");
   state = saved.state;
-  saved = run.ok("passage_tool", save(proposal(inUnit, { support: "interpretation_only" })), "save O1");
-  assert.equal(saved.result.observationId, "O1");
+  saved = run.ok("passage_tool", save(proposal(inUnit, { support: "interpretation_only" })), "save P3");
+  assert.deepEqual(saved.result, { candidateId: "P3", version: 1, reviewerDecision: false });
+  assert.equal(saved.state.candidates[2].assessment, "proposed");
   state = saved.state;
-  state = run.ok("passage_tool", save(proposal(whole, { authorAnswerStatus: "answers" })), "save O2").state;
+  state = run.ok("passage_tool", save(proposal(whole, { authorAnswerStatus: "answers" })), "save P4").state;
+  assert.equal("observations" in state, false);
 
   // Links: to a candidate saved in this unit.
   const link = (params: unknown, s = state) => tool(s, aid, "link_candidate", params);
@@ -330,7 +345,7 @@ test("a whole scan, every tool and rejection, threaded through both cores", () =
   const sel1 = read1.result.selections[0].selectionId;
   run.fails("passage_tool", tool(state, aid1, "link_candidate", linkParams([inUnit])), "Select unique IDs actually read in this unit task");
   state = run.ok("passage_tool", tool(state, aid1, "link_candidate", linkParams([sel1], { candidateId: "P2", role: "answers" })), "link P2 from unit 1").state;
-  state = run.ok("passage_tool", tool(state, aid1, "save_candidate", proposal(sel1), "en"), "save P3 in unit 1").state;
+  state = run.ok("passage_tool", tool(state, aid1, "save_candidate", proposal(sel1), "en"), "save P5 in unit 1").state;
   state = run.ok("passage_tool", tool(state, aid1, "finish_segment", {}), "finish unit 1").state;
 
   // Finishing the job.
@@ -345,22 +360,23 @@ test("a whole scan, every tool and rejection, threaded through both cores", () =
   run.fails("passage_tool", tool(state, opened.attemptId, "read_segment", {}), "Passage attempt is not running");
   run.ok("passage_plan", { document: doc, state }, "plan after a failed job");
 
-  // A second scan takes only the unattempted units.
+  // A second scan may take any unit again, in any order.
   state = run.ok("passage_start", { document: doc, state, job_id: "2", action: "passage_scan" }, "start 2");
-  run.fails("passage_open_unit", open(state, "2", units[0]), "Unit not admitted to the running job");
-  const rest: string[] = last(state.jobs).unitIds;
+  const rest: string[] = [...last(state.jobs).unitIds];
+  assert.deepEqual(rest, units);
+  rest.reverse();
   for (const unit of rest) {
     opened = run.ok("passage_open_unit", open(state, "2", unit), `open ${unit}`);
     const r = run.ok("passage_tool", tool(opened.state, opened.attemptId, "read_segment", {}), `read ${unit}`);
     state = run.ok("passage_tool", tool(r.state, opened.attemptId, "finish_segment", {}), `finish ${unit}`).state;
   }
   state = run.ok("passage_finish", finish(state, "2", "complete"), "finish 2 complete");
-  run.fails("passage_start", { document: doc, state, job_id: "3", action: "passage_scan" }, "No unattempted passage units; no automatic second pass");
-  run.ok("passage_plan", { document: doc, state }, "plan with nothing left");
+  assert.deepEqual(run.ok("passage_plan", { document: doc, state }, "plan with every unit attempted").remaining, []);
+  state = run.ok("passage_start", { document: doc, state, job_id: "3", action: "passage_scan" }, "a third scan");
   run.check();
 });
 
-/** A finished scan of a small document with P1 and O1, through both cores. */
+/** A finished scan of a small document with candidates P1 and P2. */
 function scanned(run: Run, d: Obj, drop?: string): { state: Obj; units: string[] } {
   let state = run.ok("passage_start", { document: d, state: null, job_id: "10", action: "passage_scan" }, "start");
   if (drop) state = omit(state, drop);
@@ -382,36 +398,11 @@ function scanned(run: Run, d: Obj, drop?: string): { state: Obj; units: string[]
 
 const small = document([["paragraph", "조건과 주장 😀\n한정된 결론 é"], ["heading", "제한"], ["paragraph", "조건을 한정한다 하ᅡ."]], "ef".repeat(32));
 
-test("reviewer actions, promotion and reconsideration, threaded through both cores", () => {
+test("reconsideration of a candidate, with its own attempts", () => {
   const run = new Run();
   const d = small;
   let { state } = scanned(run, d);
-  const act = (s: Obj, kind: unknown, candidate_id: unknown, version: unknown, text: unknown, more: Obj = {}) =>
-    ({ document: d, state: s, kind, candidate_id, version, text, ...more });
-  run.fails("passage_user_action", act(state, "decision", "P1", 1, ""), "Missing or oversized text");
-  run.fails("passage_user_action", act(state, "decision", "P1", 1, null), "Missing or oversized text");
-  run.fails("passage_user_action", act(state, "decision", "P1", 2, "이유", { status: "adopt" }), "Passage candidate version changed");
-  run.fails("passage_user_action", act(state, "decision", "2", 1, "이유", { status: "adopt" }), "Passage candidate version changed");
-  run.fails("passage_user_action", act(state, "decision", "P1", 1, "이유", { status: "maybe" }), "Unknown reviewer passage action");
-  run.fails("passage_user_action", act(state, "decision", "P1", 1, "이유"), "Unknown reviewer passage action");
-  run.fails("passage_user_action", act(state, "bogus", "P1", 1, "이유"), "Unknown reviewer passage action");
-  run.fails("passage_user_action", act(state, "decision", "O1", 1, "우회 채택", { status: "adopt" }), "Passage candidate version changed");
-  run.fails("passage_user_action", { ...act(state, "decision", "P1", 1, "이유", { status: "adopt" }), document: { ...d, sha256: "00" } }, "Passage source or contract changed");
-  state = run.ok("passage_user_action", act(state, "decision", "P1", 1, "내 채택 이유 😀", { status: "adopt" }), "adopt P1");
-  state = run.ok("passage_user_action", act(state, "decision", "P1", null, "버전 없는 기각", { status: "reject" }), "reject P1 without a version");
-  state = run.ok("passage_user_action", act(state, "note", "P1", 1, "내 메모"), "note P1");
-  state = run.ok("passage_user_action", act(state, "note", "O1", 1, "보류 상태에 남기는 메모"), "note O1");
-  run.fails("passage_user_action", act(state, "note", "O1", 2, "다른 버전"), "Passage candidate version changed");
-  // Promotion.
-  const promote = (s: Obj, id: unknown, more: Obj = { question: "다른 전제가 이 도출을 보완하는가?", title: "내가 고른 문제" }) => act(s, "promote", id, 1, "내가 판단한 채택 이유", more);
-  run.fails("passage_user_action", promote(state, "O9"), "Choose a current deferred observation");
-  run.fails("passage_user_action", promote(state, "P1"), "Choose a current deferred observation");
-  run.fails("passage_user_action", promote(state, "O1", { title: "제목" }), "Missing or oversized text");
-  run.fails("passage_user_action", promote(state, "O1", { question: "질문?", title: " " }), "Missing or oversized text");
-  state = run.ok("passage_user_action", promote(state, "O1"), "promote O1");
-  assert.equal(last(state.candidates).id, "P2");
-  assert.equal(last(Object.keys(last(state.candidates))), "sourceObservationId");
-  run.fails("passage_user_action", promote(state, "O1"), "Observation already promoted; use the existing reviewer question");
+  assert.deepEqual(state.candidates.map((c: Obj) => [c.id, c.authorAnswerStatus]), [["P1", "does_not_answer"], ["P2", "uncertain"]]);
 
   // Reconsideration of P1.
   const start = (s: Obj, more: Obj) => ({ document: d, state: s, job_id: "2", action: "passage_reconsider", ...more });
@@ -419,6 +410,7 @@ test("reviewer actions, promotion and reconsideration, threaded through both cor
   run.fails("passage_start", start(state, { candidate_id: "P1", version: 1, reason: "" }), "Missing or oversized text");
   run.fails("passage_start", start(state, { candidate_id: "P1", version: 2, reason: "이유" }), "Passage candidate version changed");
   run.fails("passage_start", start(state, { candidate_id: "O1", version: 1, reason: "이유" }), "Passage candidate version changed");
+  run.fails("passage_start", start(state, { candidate_id: "P9", version: 1, reason: "이유" }), "Passage candidate version changed");
   run.fails("passage_start", start(state, { job_id: "10", candidate_id: "P1", version: 1, reason: "이유" }), "Passage job already exists or running");
   state = run.ok("passage_start", start(state, { candidate_id: "P1", version: 1, reason: "저자의 조건 확인 😀" }), "start reconsideration");
   run.fails("passage_start", start(state, { job_id: "3", candidate_id: "P1", version: 1, reason: "이유" }), "Passage job already exists or running");
@@ -427,7 +419,8 @@ test("reviewer actions, promotion and reconsideration, threaded through both cor
   run.ok("passage_open_unit", { document: d, state, job_id: "2", unit_id: unit }, "open reconsideration ko");
   const opened = run.ok("passage_open_unit", { document: d, state, job_id: "2", unit_id: unit, language: "en" }, "open reconsideration en");
   assert.ok(!("registry" in opened.packet));
-  run.fails("passage_open_unit", { document: d, state: opened.state, job_id: "2", unit_id: unit }, "This passage read was already attempted; no restart");
+  // Reopening is another attempt.
+  assert.notEqual(run.ok("passage_open_unit", { document: d, state: opened.state, job_id: "2", unit_id: unit }, "reopen").attemptId, opened.attemptId);
   const aid = opened.attemptId;
   const t = (s: Obj, name: unknown, params: unknown, language?: unknown) =>
     ({ document: d, state: s, attempt_id: aid, name, params, ...(language === undefined ? {} : { language }) });
@@ -451,10 +444,9 @@ test("reviewer actions, promotion and reconsideration, threaded through both cor
   state = reply.state;
   run.fails("passage_tool", t(state, "read_segment", {}), "Passage attempt is not running");
   state = run.ok("passage_finish", { document: d, state, job_id: "2", status: "complete", error: "" }, "finish reconsideration");
-  run.fails("passage_user_action", act(state, "decision", "P1", 1, "오래된 버전", { status: "reject" }), "Passage candidate version changed");
-  state = run.ok("passage_user_action", act(state, "decision", "P1", 2, "새 버전 채택", { status: "adopt" }), "adopt P1 v2");
+  assert.deepEqual(state.candidates.filter((c: Obj) => c.id === "P1").map((c: Obj) => c.version), [1, 2]);
 
-  // The promoted question can be reconsidered too; the next new candidate is P3, not P4.
+  // Another candidate can be reconsidered too.
   state = run.ok("passage_start", start(state, { job_id: "20", candidate_id: "P2", version: 1, reason: "검토 요청" }), "reconsider P2");
   const o2 = run.ok("passage_open_unit", { document: d, state, job_id: "20", unit_id: last(state.jobs).unitIds[0] }, "open P2");
   const r2 = run.ok("passage_tool", { document: d, state: o2.state, attempt_id: o2.attemptId, name: "read_segment", params: {} }, "read P2");
@@ -490,16 +482,8 @@ test("a block longer than a unit: spans from 6000, lines across the boundary, re
   run.check();
 });
 
-test("an older state without observations, and a document edited under the same hash", () => {
+test("a document edited under the same hash keeps its coverage; a stopped job admits nothing", () => {
   const run = new Run();
-  // scanned() drops the observations key right after the start: the first observation adds it at the end.
-  const { state } = scanned(run, small, "observations");
-  assert.equal(last(Object.keys(state)), "observations");
-  const d = small;
-  const act = (s: Obj, kind: string, candidate_id: string, version: unknown, text: string, more: Obj = {}) => ({ document: d, state: s, kind, candidate_id, version, text, ...more });
-  run.ok("passage_user_action", act(omit(state, "observations"), "note", "P1", 1, "관찰 없는 상태"), "note on a state without observations");
-  run.fails("passage_user_action", act(omit(state, "observations"), "promote", "O1", 1, "채택", { question: "질문?", title: "제목" }), "Choose a current deferred observation");
-  run.fails("passage_user_action", act({ ...state, observations: null }, "note", "P1", 1, "메모"), null);
   // The same hash and the same lengths: coverage is unchanged and reads quote the document given.
   const edited = { ...small, segments: small.segments.map((s: Obj) => s.segment_id === "seg-00003" ? { ...s, text: "조건을 바꾼다다 하ᅡ." } : s) };
   let s = run.ok("passage_start", { document: edited, state: null, job_id: "1", action: "passage_scan" }, "start edited");
@@ -510,5 +494,4 @@ test("an older state without observations, and a document edited under the same 
   run.fails("passage_tool", { document: small, state: s, attempt_id: o.attemptId, name: "read_segment", params: {} }, "Passage job has stopped");
   run.fails("passage_open_unit", { document: small, state: s, job_id: "1", unit_id: s.units[0].id }, "Unit not admitted to the running job");
   run.check();
-  assert.ok(compared > 200, `compared ${compared}`);
 });

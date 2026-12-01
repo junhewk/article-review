@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { METHODOLOGY_PROFILES } from "./methodology-profiles.ts";
-import { passagePlan, passageStart, passageOpenUnit, passageTool, passageFinish, passageUserAction } from "./passage-review.ts";
+import { passagePlan, passageStart, passageOpenUnit, passageTool, passageFinish } from "./passage-review.ts";
 import { CorrectableToolInput, ReviewError } from "./errors.ts";
 
 type Obj = Record<string, any>;
@@ -75,7 +75,7 @@ test("method candidates are bound to selected criteria, reconstructed facts and 
   assert.equal(c.reviewFocus, "scoping-review"); assert.equal(c.criterionId, "question");
   assert.equal(c.counterEvidence[0].quote, document.segments[3].text);
   assert.equal(c.methodEvidence[0].selectionId, id);
-  assert.equal(c.actor, "model"); assert.equal(f.state().decisions.length, 0);
+  assert.equal(c.actor, "model"); assert.equal("decisions" in f.state(), false);
 });
 
 test("a rejected reconstruction ID can be selected again without inventing evidence or freezing partial facts", () => {
@@ -144,7 +144,7 @@ test("methodology classifications cannot silently default; only known-read bindi
   const missing: Obj = f.candidate(id); delete missing.support; delete missing.authorAnswerStatus;
   assert.throws(() => f.tool("save_candidate", missing), (e: unknown) => e instanceof CorrectableToolInput
     && Array.isArray(e.details.requiredFields) && e.details.requiredFields.length === 2 && e.details.candidateSaved === false);
-  assert.equal(f.state().observations.length, 0); assert.equal(f.state().candidates.length, 0);
+  assert.equal(f.state().candidates.length, 0);
   const contextId = f.tool("read_passages", { blockId: "s2", after: 0 }).result.selections[0].selectionId;
   assert.throws(() => f.tool("save_candidate", f.candidate(id, { methodEvidenceSelectionIds: [contextId] })),
     (e: unknown) => e instanceof CorrectableToolInput && Array.isArray(e.details.allowedSelectionIds)
@@ -156,23 +156,23 @@ test("methodology classifications cannot silently default; only known-read bindi
   assert.equal(f.state().candidates[0].classificationPolicy, "methodology-explicit-classification-1");
 });
 
-test("reporting gaps do not assert an omitted procedure; uncertainty and non-assessability stay observations", () => {
-  for (const [kind, status, published] of [["reporting_gap", "does_not_answer", false], ["methodological_concern", "uncertain", false],
-    ["methodological_concern", "answers", false], ["not_assessable", "does_not_answer", false]] as const) {
+test("reporting gaps do not assert an omitted procedure; uncertainty and non-assessability are labels on candidates", () => {
+  for (const [kind, status] of [["reporting_gap", "does_not_answer"], ["methodological_concern", "uncertain"],
+    ["methodological_concern", "answers"], ["not_assessable", "does_not_answer"]] as const) {
     const f = fixture(), id = f.tool("read_segment").result.selections[0].selectionId;
     f.tool("save_method_reconstruction", f.reconstruction([id]));
     f.tool("save_candidate", f.candidate(id, { kind, authorAnswerStatus: status }));
-    assert.equal(f.state().candidates.length, published ? 1 : 0);
-    assert.equal(f.state().observations.length, published ? 0 : 1);
+    assert.equal(f.state().candidates.length, 1);
+    assert.deepEqual([f.state().candidates[0].kind, f.state().candidates[0].authorAnswerStatus], [kind, status]);
     if (kind === "reporting_gap") {
-      assert.equal(f.state().observations[0].procedureOmitted, false);
-      assert.equal(f.state().observations[0].absenceScope, "not_located_in_recorded_reading");
-      assert.deepEqual(f.state().observations[0].publicationReview.holds, ["reporting_gap_incomplete_reading"]);
+      assert.equal(f.state().candidates[0].procedureOmitted, false);
+      assert.equal(f.state().candidates[0].absenceScope, "not_located_in_recorded_reading");
+      assert.deepEqual(f.state().candidates[0].publicationReview.holds, ["reporting_gap_incomplete_reading"]);
     }
   }
 });
 
-test("recurrence across unit IDs, wording, support and criteria is held without rewriting the first question", () => {
+test("recurrence across unit IDs, wording, support and criteria is labelled without rewriting the first question", () => {
   const f = fixture(), first = f.tool("read_segment").result.selections[0].selectionId;
   const context = f.tool("read_passages", {blockId: "s2", after: 0}).result.selections[0].selectionId;
   f.tool("save_method_reconstruction", f.reconstruction([first, context]));
@@ -187,18 +187,14 @@ test("recurrence across unit IDs, wording, support and criteria is held without 
   const result = tool("save_candidate", f.candidate(target, {kind: "inconsistency", criterionId: "consistency",
     support: "explicit_textual_difference", question: "A differently worded question about the same two statements?",
     evidenceSelectionIds: [target, other], methodEvidenceSelectionIds: [target, other]}));
-  assert.equal(state.candidates.length, 1); assert.deepEqual(state.candidates[0], original);
-  assert.equal(state.observations.length, 1);
+  assert.equal(state.candidates.length, 2); assert.deepEqual(state.candidates[0], original);
+  assert.equal(result.result.candidateId, "P2");
   assert.deepEqual(result.result.publicationReview.possibleDuplicateOf, ["P1"]);
   assert.deepEqual(result.result.publicationReview.holds, ["previous_source_grounds"]);
   assert.equal(result.result.publicationReview.semanticEquivalenceVerified, false);
-  assert.equal(state.observations[0].question, "A differently worded question about the same two statements?");
+  assert.equal(state.candidates[1].question, "A differently worded question about the same two statements?");
   tool("finish_segment");
   assert.ok(state.attempts.every((a: Obj) => a.status === "complete"));
-  const promoted = passageUserAction(document, state, "promote", "O1", 1, "I judge this to be a distinct issue.", null,
-    "Reviewer-owned distinct question?", "Distinct issue");
-  assert.equal(promoted.candidates[1].actor, "reviewer"); assert.equal(promoted.candidates[1].publicationBasis, "reviewer_override");
-  assert.deepEqual(promoted.observations, state.observations);
 });
 
 test("reporting-gap publication requires complete current-task prose receipts, not searches or earlier tasks", () => {
@@ -206,12 +202,12 @@ test("reporting-gap publication requires complete current-task prose receipts, n
   f.tool("save_method_reconstruction", f.reconstruction([id]));
   f.tool("search_source", {query: "unreported procedure"});
   f.tool("save_candidate", f.candidate(id, {kind: "reporting_gap"}));
-  assert.equal(f.state().candidates.length, 0);
-  assert.equal(f.state().observations[0].publicationReview.reportingGapCoverage.complete, false);
+  assert.equal(f.state().candidates.length, 1);
+  assert.equal(f.state().candidates[0].publicationReview.reportingGapCoverage.complete, false);
   f.tool("read_passages", {blockId: "s2", after: 0});
   f.tool("save_candidate", f.candidate(id, {kind: "reporting_gap"}));
-  assert.equal(f.state().candidates.length, 0, "A held proposal cannot be automatically promoted by repeating it");
-  assert.deepEqual(f.state().observations[1].publicationReview.possibleDuplicateOf, ["O1"]);
+  assert.equal(f.state().candidates.length, 2);
+  assert.deepEqual(f.state().candidates[1].publicationReview.possibleDuplicateOf, ["P1"]);
   const complete = fixture(), completeId = complete.tool("read_segment").result.selections[0].selectionId;
   complete.tool("read_passages", {blockId: "s2", after: 0});
   complete.tool("save_method_reconstruction", complete.reconstruction([completeId]));
@@ -227,7 +223,7 @@ test("reporting-gap publication requires complete current-task prose receipts, n
   assert.equal(old.state().candidates.length, 1); assert.equal(old.state().candidates[0].publicationReview, undefined);
 });
 
-test("fresh-unit counterevidence relabelling is held by v2 while frozen v1 jobs retain their behavior", () => {
+test("fresh-unit counterevidence relabelling is labelled by v2 while frozen v1 jobs retain their behavior", () => {
   for (const policy of ["method-source-publication-2", "method-source-publication-1"]) {
     const f = fixture("scoping-review", policy), first = f.tool("read_segment").result.selections[0].selectionId;
     const context = f.tool("read_passages", {blockId: "s2", after: 0}).result.selections[0].selectionId;
@@ -244,14 +240,11 @@ test("fresh-unit counterevidence relabelling is held by v2 while frozen v1 jobs 
     tool("save_method_reconstruction", f.reconstruction([target, other]));
     tool("save_candidate", f.candidate(target, {evidenceSelectionIds: [target, other], methodEvidenceSelectionIds: [target, other]}));
     assert.deepEqual(state.candidates[0], original);
-    assert.equal(state.candidates.length, policy.endsWith("2") ? 1 : 2);
+    assert.equal(state.candidates.length, 2);
     if (policy.endsWith("2")) {
-      assert.deepEqual(state.observations[0].publicationReview.possibleDuplicateOf, ["P1"]);
-      assert.equal(state.observations[0].publicationReview.policy, policy);
-      const promoted = passageUserAction(document, state, "promote", "O1", 1, "A distinct concern in my judgment.", null, "Reviewer question?", "Distinct");
-      assert.equal(promoted.candidates[1].publicationBasis, "reviewer_override");
-      assert.deepEqual(promoted.observations, state.observations);
-    }
+      assert.deepEqual(state.candidates[1].publicationReview.possibleDuplicateOf, ["P1"]);
+      assert.equal(state.candidates[1].publicationReview.policy, policy);
+    } else assert.deepEqual(state.candidates[1].publicationReview.holds, []);
     tool("finish_segment");
     assert.ok(state.attempts.every((a: Obj) => a.status === "complete"));
   }
@@ -274,16 +267,17 @@ test("coverage gaps are task-bound and separate from ordinary manuscript-only li
   assert.equal(r.scopeLimits.length, 1); assert.equal(r.coverageGaps.length, 1); assert.equal(r.modelJudgment, true);
 });
 
-test("focus cannot restart an attempted unit or reinterpret historical prose ledgers", () => {
+test("a frozen focus stays frozen; a later scan may take any unit again", () => {
   const f = fixture(); f.tool("read_segment");
   const id = f.state().attempts[0].read[0].selectionId;
   f.tool("save_method_reconstruction", f.reconstruction([id])); f.tool("finish_segment");
   const state = passageFinish(document, f.state(), "job", "stopped", "Reviewer stopped.");
   assert.throws(() => passagePlan(document, state, "quantitative"), /focus is frozen/);
   assert.throws(() => passageStart(document, state, "other", "passage_scan", null, null, "", "prose"), /focus is frozen/);
-  const next = passageStart(document, state, "remaining", "passage_scan");
-  assert.deepEqual(next.jobs.at(-1).unitIds, [state.units[1].id]);
-  assert.throws(() => passageOpenUnit(document, next, "remaining", state.units[0].id), /not admitted/);
+  const next = passageStart(document, state, "again", "passage_scan");
+  assert.deepEqual(next.jobs.at(-1).unitIds, state.units.map((u: Obj) => u.id));
+  const reopened = passageOpenUnit(document, next, "again", state.units[0].id);
+  assert.equal(reopened.state.attempts.filter((a: Obj) => a.unitId === state.units[0].id).length, 2);
   const old = passageStart(document, null, "old", "passage_scan");
   assert.throws(() => passagePlan(document, old, "scoping-review"), /focus is frozen/);
 });

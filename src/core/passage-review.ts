@@ -172,10 +172,7 @@ function newState(document: Obj): Obj {
     jobs: [],
     attempts: [],
     candidates: [],
-    observations: [],
     updates: [],
-    decisions: [],
-    notes: [],
   };
 }
 
@@ -242,8 +239,8 @@ export function passageStart(document: Obj, state: Obj | null, jobId: unknown, a
   }
   let ids: unknown[];
   if (action === "passage_scan") {
-    ids = passagePlan(document, state, independent ? focus : undefined, independent).remaining;
-    if (!ids.length) throw new ReviewError("No unattempted passage units; no automatic second pass");
+    // Every unit is open to this scan, in any order and as often as the caller chooses.
+    ids = iter(need(state!, "units")).map((u: Obj) => need(u, "id"));
   } else if (action === "passage_reconsider") {
     const candidate = candidateOf(state!, candidateId, version);
     checkValue(reason, TEXT);
@@ -378,10 +375,8 @@ export function passageOpenUnit(document: Obj, state: Obj, jobId: unknown, unitI
     throw new ReviewError("Unit not admitted to the running job");
   }
   const mode = same(need(running, "action"), "passage_scan") ? "scan" : "reconsider";
-  if (iter(need(state, "attempts")).some((a: Obj) => same(need(a, "unitId"), unitId)
-    && (mode === "scan" ? same(need(a, "mode"), "scan") && (!isolated(running) || sameModule(a, running)) : same(need(a, "jobId"), jobId)))) {
-    throw new ReviewError("This passage read was already attempted; no restart");
-  }
+  // Reopening a unit starts a new attempt; earlier attempts and what they saved remain.
+  const earlier = iter(need(state, "attempts")).filter((a: Obj) => same(need(a, "jobId"), jobId) && same(need(a, "unitId"), unitId)).length;
   const unit = first(need(state, "units"), (u: Obj) => same(need(u, "id"), unitId));
   if (running.selectionPolicy !== undefined && running.selectionPolicy !== SHORT_SELECTIONS)
     throw new ReviewError("Unknown passage selection policy");
@@ -400,7 +395,7 @@ export function passageOpenUnit(document: Obj, state: Obj, jobId: unknown, unitI
   if (running.qualitativeGapCorrection !== undefined && (!running.qualitativePolicy
     || running.qualitativeGapCorrection !== QUALITATIVE_GAP_CORRECTION)) throw new ReviewError("Unknown qualitative gap correction policy");
   const attempt: Obj = {
-    id: makeId("attempt-", [jobId, unitId]),
+    id: makeId("attempt-", earlier ? [jobId, unitId, earlier] : [jobId, unitId]),
     jobId: fresh(jobId),
     unitId: fresh(unitId),
     mode,
@@ -728,7 +723,7 @@ export function passageTool(document: Obj, state: Obj, attemptId: unknown, name:
     if (running.publicationPolicy !== undefined) {
       if (!isMethodPublicationPolicy(running.publicationPolicy)) throw new ReviewError("Unknown methodology publication policy");
       candidate.publicationReview = methodPublication(candidate as any,
-        [...index(state.candidates, "id").values(), ...get(state, "observations", [])].filter(c =>
+        [...index(state.candidates, "id").values()].filter(c =>
           // A cited-publication observation cannot consume a study issue's source grounds.
           // Unclassified historical records still retain the original conservative check.
           (!isolated(running) || sameModule(c, running)) && (!candidate.ownership || !c.ownership || c.ownership.owner === candidate.ownership.owner)) as any,
@@ -738,25 +733,12 @@ export function passageTool(document: Obj, state: Obj, attemptId: unknown, name:
       const publication = candidate.publicationReview ?? {policy: CITATION_OWNERSHIP, holds: []};
       candidate.publicationReview = {...publication, holds: [...publication.holds, ...ownershipHolds(params.concernDomain)]};
     }
-    if (["explicit_textual_difference", "unlicensed_inference", ...(attempt.reviewFocus ? ["manuscript_methodology"] : [])].includes(candidate.support)
-      && candidate.authorAnswerStatus === "does_not_answer" && candidate.kind !== "not_assessable"
-      && !candidate.publicationReview?.holds.length) {
-      state.candidates.push(candidate);
-      result = { candidateId: cid, version: 1, reviewerDecision: false };
-    } else {
-      // state.setdefault("observations", []): an older state gains the key at its end.
-      if (!Object.hasOwn(state, "observations")) state.observations = [];
-      const observations = state.observations;
-      candidate.id = `O${iter(observations).length + 1}`;
-      candidate.assessment = "deferred";
-      observations.push(candidate);
-      result = { observationId: candidate.id, publishedQuestion: false,
-        ...(candidate.ownership ? {ownership: fresh(candidate.ownership)} : {}),
-        ...(candidate.publicationReview ? { publicationReview: fresh(candidate.publicationReview) } : {}),
-        next: candidate.publicationReview
-          ? "Observation retained, not a reviewer question. Do not repeat the proposal or reappraise it; finish or link genuinely additional source context. No issue quota."
-          : "Observation retained, not a reviewer question. No issue quota." };
-    }
+    // Classifications, ownership and possible-recurrence holds are labels on the candidate for the
+    // reader; they do not hide it.
+    state.candidates.push(candidate);
+    result = { candidateId: cid, version: 1, reviewerDecision: false,
+      ...(candidate.ownership ? {ownership: fresh(candidate.ownership)} : {}),
+      ...(candidate.publicationReview ? { publicationReview: fresh(candidate.publicationReview) } : {}) };
   } else if (name === "link_candidate") {
     const linked = candidateOf(state, params.candidateId);
     if (isolated(running) && !sameModule(linked, running)) throw new ReviewError("A candidate link must stay within its review module");
@@ -797,14 +779,15 @@ export function passageTool(document: Obj, state: Obj, attemptId: unknown, name:
   return { state, result: fresh(result), done };
 }
 
-/** Host-only terminal record for one failed unit; never reopens it or marks it complete. */
+/** Record that one running attempt failed; the unit can be opened again. */
 export function passageFailUnit(document: Obj, state: Obj, jobId: unknown, unitId: unknown, error: unknown): Obj {
   valid(document, state);
   checkValue(error, TEXT);
   state = fresh(state);
   const running = job(state, jobId);
-  const attempt = find(iter(need(state, "attempts")), (a: Obj) => same(need(a, "jobId"), jobId) && same(need(a, "unitId"), unitId));
-  if (running.status !== "running" || !contains(running.unitIds, unitId) || !attempt || attempt.status !== "running")
+  const attempt = find(iter(need(state, "attempts")), (a: Obj) => same(need(a, "jobId"), jobId) && same(need(a, "unitId"), unitId)
+    && same(need(a, "status"), "running"));
+  if (running.status !== "running" || !contains(running.unitIds, unitId) || !attempt)
     throw new ReviewError("Only an active admitted passage unit can fail");
   attempt.status = "failed";
   attempt.error = fresh(error);
@@ -819,49 +802,14 @@ export function passageFinish(document: Obj, state: Obj, jobId: unknown, status:
     throw new ReviewError("Passage job cannot be restarted or rewritten");
   }
   const attempts = iter(need(state, "attempts")).filter((a: Obj) => same(need(a, "jobId"), jobId));
-  if (status === "complete" && (attempts.length !== iter(need(found, "unitIds")).length || attempts.some((a: Obj) => !same(need(a, "status"), "complete")))) {
+  const done = new Set(attempts.filter((a: Obj) => same(need(a, "status"), "complete")).map((a: Obj) => key(need(a, "unitId"))));
+  // A label, not a gate: "complete" means every admitted unit has a completed attempt.
+  if (status === "complete" && iter(need(found, "unitIds")).some((id: unknown) => !done.has(key(id)))) {
     throw new ReviewError("Unread or interrupted units cannot count as completed");
   }
   for (const attempt of attempts) if (same(attempt.status, "running")) attempt.status = status;
   found.status = status;
   found.error = fresh(error);
-  return state;
-}
-
-export function passageUserAction(document: Obj, state: Obj, kind: unknown, candidateId: unknown, version: unknown, text: unknown,
-  status: unknown = null, question: unknown = null, title: unknown = null): Obj {
-  valid(document, state);
-  state = fresh(state);
-  checkValue(text, TEXT);
-  const observation = find(iter(get(state, "observations", [])), (o: Obj) => same(need(o, "id"), candidateId) && same(need(o, "version"), version));
-  if (kind === "promote") {
-    if (!truthy(observation)) throw new ReviewError("Choose a current deferred observation");
-    checkValue(question, TEXT);
-    checkValue(title, TEXT);
-    if (iter(need(state, "candidates")).some((c: Obj) => same(dget(c, "sourceObservationId"), candidateId))) {
-      throw new ReviewError("Observation already promoted; use the existing reviewer question");
-    }
-    const candidate = fresh(observation);
-    Object.assign(candidate, {
-      id: `P${distinct(state.candidates) + 1}`,
-      version: 1,
-      title,
-      question,
-      reason: text,
-      actor: "reviewer",
-      assessment: "reviewer_adopted",
-      sourceObservationId: fresh(candidateId),
-      publicationBasis: "reviewer_override",
-    });
-    state.candidates.push(candidate);
-    need(state, "decisions").push({ candidateId: candidate.id, version: 1, text, status: "adopt", actor: "reviewer" });
-    return state;
-  }
-  const candidate = kind === "note" && truthy(observation) ? observation : candidateOf(state, candidateId, version);
-  const record = { candidateId: fresh(need(candidate, "id")), version: fresh(version), text, actor: "reviewer" };
-  if (kind === "decision" && ["adopt", "reject"].some(s => same(s, status))) need(state, "decisions").push({ ...record, status });
-  else if (kind === "note") need(state, "notes").push(record);
-  else throw new ReviewError("Unknown reviewer passage action");
   return state;
 }
 
@@ -880,7 +828,4 @@ export const methods: Record<string, { params: string[]; run: (kw: Record<string
     run: kw => passageFailUnit(kw.document, kw.state, kw.job_id, kw.unit_id, kw.error) },
   passage_finish: { params: ["document", "state", "job_id", "status", "error"],
     run: kw => passageFinish(kw.document, kw.state, kw.job_id, kw.status, has(kw, "error", "")) },
-  passage_user_action: { params: ["document", "state", "kind", "candidate_id", "version", "text", "status", "question", "title"],
-    run: kw => passageUserAction(kw.document, kw.state, kw.kind, kw.candidate_id, kw.version, kw.text,
-      has(kw, "status", null), has(kw, "question", null), has(kw, "title", null)) },
 };

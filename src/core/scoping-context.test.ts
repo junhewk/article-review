@@ -113,6 +113,6 @@ test("new scoping fact capacity fits twelve context passages plus local facts; p
     assert.throws(()=>tool(next,"save_method_reconstruction",{...params,facts:Array.from({length:25},()=>facts[0])}),/array|Array/);
     const f=tool(next,"save_method_reconstruction",params);assert.equal(f.state.attempts[1].reconstruction.facts.length,14);
     assert.deepEqual(f.state.attempts[1].reconstruction.facts.map(({evidence,...fact}:any)=>fact),facts);assert.equal(f.state.attempts[1].reconstruction.preparation.policy,SCOPING_PREPARATION);
-    tool(next,"finish_segment");assert.equal(s.candidates.length,0);assert.equal(s.observations.length,0);
+    tool(next,"finish_segment");assert.equal(s.candidates.length,0);
   }
 });

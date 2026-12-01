@@ -31,7 +31,7 @@ test("ordinary paragraphs do not end an abstract; a second abstract remains sepa
   assert.deepEqual(blocks(document).map(b => b.section), ["abstract", "abstract", "abstract", "abstract", "abstract", "body", "body"]);
 });
 
-test("a failed passage unit is terminal, cannot count as complete, and cannot be revisited", () => {
+test("a failed attempt is recorded, cannot count as complete, and the unit can be opened again", () => {
   const document = { sha256: "synthetic-unit-failure", segments: [segment(1, "paragraph", "A source passage.")] };
   const state = passageStart(document, null, "j1", "passage_scan");
   const unit = state.units[0].id;
@@ -43,7 +43,9 @@ test("a failed passage unit is terminal, cannot count as complete, and cannot be
   assert.deepEqual(passagePlan(document, failed).remaining, []);
   assert.throws(() => passageFailUnit(document, failed, "j1", unit, "Rewrite"), /active admitted/);
   assert.throws(() => passageFailUnit(document, opened.state, "j1", "other", "Wrong unit"), /active admitted/);
-  assert.throws(() => passageOpenUnit(document, failed, "j1", unit), /already attempted/);
+  const again = passageOpenUnit(document, failed, "j1", unit);
+  assert.notEqual(again.attemptId, opened.attemptId);
+  assert.equal(again.state.attempts[0].status, "failed");
   assert.throws(() => passageFinish(document, failed, "j1", "complete"), /cannot count as completed/);
   assert.throws(() => passageTool(document, failed, opened.attemptId, "read_segment", {}), /not running/);
   assert.ok(!opened.contract.tools.some((tool: any) => tool.name === "passage_fail_unit"), "models cannot declare their own failure coverage");

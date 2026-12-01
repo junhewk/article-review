@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {passageStart, passageOpenUnit, passageTool, passageUserAction} from "./passage-review.ts";
+import {passageStart, passageOpenUnit, passageTool} from "./passage-review.ts";
 import {CITATION_OWNERSHIP} from "./passage-ownership.ts";
 import {METHODOLOGY_PROFILES} from "./methodology-profiles.ts";
 import {CorrectableToolInput} from "./errors.ts";
@@ -36,25 +36,26 @@ test("new prose and every methodology focus freeze citation ownership and withho
     assert.ok(schema.required.includes("concernDomain"));
     assert.match(f.opened.contract.system, /SAME cited publication/);
     const result = f.tool("save_candidate", f.candidate("citation_only")).result;
-    assert.equal(result.publishedQuestion, false);
+    assert.equal(result.candidateId, "P1");
     assert.equal(result.ownership.owner, "citation_review");
     assert.equal(result.ownership.semanticClassificationVerified, false);
+    // Ownership is a label on the candidate, not a reason to hide it.
     assert.ok(result.publicationReview.holds.includes("citation_review_owned"));
-    assert.equal(f.state().candidates.length, 0); assert.equal(f.state().observations.length, 1);
-    assert.equal(f.state().observations[0].target.quote, doc.segments[0].text);
+    assert.equal(f.state().candidates.length, 1); assert.equal("observations" in f.state(), false);
+    assert.equal(f.state().candidates[0].target.quote, doc.segments[0].text);
     assert.equal(f.tool("finish_segment").done, true);
     assert.equal(f.state().jobs.length, 1); // Routing cannot launch or approve another module.
   }
 });
 
-test("mentioning a citation does not withhold an explicitly study-owned concern; unknown ownership stays an observation", () => {
+test("a study-owned concern carries no hold; unknown ownership is labelled, not hidden", () => {
   for (const focus of ["prose", "qualitative-study"]) {
     const study = fixture(focus); study.tool("save_candidate", study.candidate("study_or_argument"));
-    assert.equal(study.state().candidates.length, 1); assert.equal(study.state().observations.length, 0);
+    assert.equal(study.state().candidates.length, 1);
     assert.equal(study.state().candidates[0].ownership.owner, "section_review");
     const uncertain = fixture(focus); uncertain.tool("save_candidate", uncertain.candidate("uncertain"));
-    assert.equal(uncertain.state().candidates.length, 0);
-    assert.ok(uncertain.state().observations[0].publicationReview.holds.includes("review_ownership_uncertain"));
+    assert.equal(uncertain.state().candidates.length, 1);
+    assert.ok(uncertain.state().candidates[0].publicationReview.holds.includes("review_ownership_uncertain"));
   }
 });
 
@@ -62,12 +63,12 @@ test("citation-owned source grounds cannot suppress a distinct study concern in 
   const f = fixture("qualitative-study");
   f.tool("save_candidate", f.candidate("citation_only"));
   f.tool("save_candidate", {...f.candidate("study_or_argument"), title: "The study's own unmeasured efficacy claim"});
-  assert.equal(f.state().observations.length, 1); assert.equal(f.state().candidates.length, 1);
-  assert.deepEqual(f.state().candidates[0].publicationReview.holds, []);
-  // Repeating study grounds still hits the ordinary recurrence gate, irrespective of title.
+  assert.equal(f.state().candidates.length, 2);
+  assert.deepEqual(f.state().candidates[1].publicationReview.holds, []);
+  // Repeating study grounds is labelled as possible recurrence of the study concern (P2), irrespective of title.
   f.tool("save_candidate", {...f.candidate("study_or_argument"), title: "Same study concern rephrased"});
-  assert.equal(f.state().candidates.length, 1);
-  assert.deepEqual(f.state().observations[1].publicationReview.possibleDuplicateOf, ["P1"]);
+  assert.equal(f.state().candidates.length, 3);
+  assert.deepEqual(f.state().candidates[2].publicationReview.possibleDuplicateOf, ["P2"]);
 });
 
 test("ownership cannot default or accept arbitrary values; invalid submissions save no candidate or changed reconstruction", () => {
@@ -79,12 +80,8 @@ test("ownership cannot default or accept arbitrary values; invalid submissions s
     assert.throws(() => f.tool("save_candidate", f.candidate("both_or_whatever")), /Unknown tool value/);
     assert.deepEqual(f.state(), before);
     f.tool("save_candidate", f.candidate("citation_only"));
-    const held = structuredClone(f.state());
-    const promoted = passageUserAction(doc, held, "promote", "O1", 1, "My explicit judgment, not an automatic finding.", null, "Reviewer question?", "Reviewer title");
-    assert.equal(promoted.candidates[0].actor, "reviewer");
-    assert.equal(promoted.candidates[0].publicationBasis, "reviewer_override");
-    assert.equal(promoted.candidates[0].ownership.owner, "citation_review");
-    assert.deepEqual(promoted.observations, held.observations);
+    assert.equal(f.state().candidates[0].actor, "model");
+    assert.equal(f.state().candidates[0].ownership.owner, "citation_review");
   }
 });
 

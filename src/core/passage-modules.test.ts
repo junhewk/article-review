@@ -41,7 +41,8 @@ for (const order of [["prose", "quantitative"], ["quantitative", "prose"]]) {
     assert.equal(done.candidates.length, 2, "one module's source grounds do not suppress a concern in the other");
     assert.deepEqual(done.candidates.map((c: any) => c.id), ["P1", "P2"]);
     for (const focus of order) assert.equal(passagePlan(document, done, focus, true).remaining.length, 0);
-    assert.throws(() => passageStart(document, done, "again", "passage_scan", null, null, "", order[0], true), /No unattempted/);
+    // Either module may scan again.
+    assert.equal(passageStart(document, done, "again", "passage_scan", null, null, "", order[0], true).jobs.at(-1).unitIds.length, done.units.length);
     assert.throws(() => passagePlan(document, done, "scoping-review", true), /focus is frozen/);
     assert.ok(done.jobs.every((j: any) => j.traversalPolicy === INDEPENDENT_REVIEWS));
   });
@@ -60,7 +61,7 @@ test("a new independently approved review preserves historical jobs and binds re
   assert.throws(() => passagePlan(document, done, "prose", "true"), /Unknown section traversal policy/);
 });
 
-test("a failed review retains its attempted unit while the other work may finish once", () => {
+test("a failed review keeps its record; either module may scan again", () => {
   const first = scan(null, "prose", "failed-prose");
   const failed = passageFinish(document, first.state(), "failed-prose", "failed", "Synthetic interruption");
   const original = structuredClone(failed);
@@ -69,5 +70,6 @@ test("a failed review retains its attempted unit while the other work may finish
   assert.equal(done.attempts[0].status, "failed"); assert.equal(done.attempts[1].status, "complete");
   assert.deepEqual(passagePlan(document, done, "prose", true).remaining, []);
   assert.deepEqual(passagePlan(document, done, "quantitative", true).remaining, []);
-  assert.throws(() => passageStart(document, done, "retry", "passage_scan", null, null, "", "prose", true), /No unattempted/);
+  const retry = passageStart(document, done, "retry", "passage_scan", null, null, "", "prose", true);
+  assert.equal(passageOpenUnit(document, retry, "retry", done.units[0].id).state.attempts.length, done.attempts.length + 1);
 });
