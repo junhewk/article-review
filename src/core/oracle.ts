@@ -115,6 +115,10 @@ function batch(cases: object[]): Batch {
 type Migration = { why: string; text?: (text: string) => string; drop?: string[] };
 const MIGRATIONS: Migration[] = [
   { why: "skill texts go by /articlereviewer/ instead of /reviewtab/", text: text => text.replaceAll("/reviewtab/", "/articlereviewer/") },
+  { why: "metadata lookups need no reviewer approval of each URL", text: text => text
+    .replaceAll("Exact metadata URL changed; prepare and approve it again", "Exact metadata URL changed; prepare it again") },
+  { why: "requests identify themselves as articlereviewer", text: text => text
+    .replaceAll("closed-review-scholarly/1", "articlereviewer/0.1").replaceAll("closed-review (approved metadata)", "articlereviewer/0.1 (metadata lookup)") },
   { why: "no host execution policy (correction allowance, reserved or funded requests) and no unit budgets",
     drop: ["execution", "unitBudgetPolicy"] },
 ];

@@ -159,7 +159,7 @@ test("start, links and their confirmation match Python, with every ReviewError",
   run.check();
 });
 
-test("lookups: preparation, exact-URL approval, the stubbed fetch and its failures, results and identity", async () => {
+test("lookups: preparation, the exact URL, the stubbed fetch and its failures, results and identity", async () => {
   const run = new Run();
   let state = await linked(run);
   for (const [rid, provider, mode, error] of [["ref-0009", "crossref", "doi_first", "Unknown reference"], ["ref-0001", "pubmed", "doi_first", "Only Crossref and OpenAlex metadata are supported"],
@@ -178,22 +178,20 @@ test("lookups: preparation, exact-URL approval, the stubbed fetch and its failur
   // Every check comes before a request: none of these reaches the stub.
   const before = requests.length;
   const answers = { [L(1).url]: { json: crossrefPayload("10.1234/test-one") } };
-  for (const [kw, error] of [[{ lookup_id: "lookup-1", url: L(1).url, approval: "" }, "Reviewer approval of this exact URL is required"],
-    [{ lookup_id: "lookup-1", url: L(1).url, approval: "  " }, "Reviewer approval of this exact URL is required"],
-    [{ lookup_id: "lookup-1", url: L(1).url, approval: null }, "Reviewer approval of this exact URL is required"],
-    [{ lookup_id: "lookup-1", url: L(1).url + "x", approval: "approved" }, "Exact metadata URL changed; prepare and approve it again"],
-    [{ lookup_id: "lookup-1", url: L(2).url, approval: "approved" }, "Exact metadata URL changed; prepare and approve it again"],
+  for (const [kw, error] of [
+    [{ lookup_id: "lookup-1", url: L(1).url + "x", approval: "approved" }, "Exact metadata URL changed; prepare it again"],
+    [{ lookup_id: "lookup-1", url: L(2).url, approval: "approved" }, "Exact metadata URL changed; prepare it again"],
     [{ lookup_id: "lookup-99", url: L(1).url, approval: "approved" }, "Unknown metadata request"]] as const) {
     await run.fails("reference_lookup_fetch", { document: doc, state, ...kw }, error, `fetch refused: ${error}`, { httpx: answers });
   }
   const tampered = fresh(state);
   tampered.lookups[0].url = "http://127.0.0.1/private";
   await run.fails("reference_lookup_fetch", { document: doc, state: tampered, lookup_id: "lookup-1", url: "http://127.0.0.1/private", approval: "approved" },
-    "Exact metadata URL changed; prepare and approve it again", "tampered URL", { httpx: { "http://127.0.0.1/private": { json: {} } } });
+    "Exact metadata URL changed; prepare it again", "tampered URL", { httpx: { "http://127.0.0.1/private": { json: {} } } });
   const requery = fresh(state);
   requery.lookups[0].query = "free text";
   await run.fails("reference_lookup_fetch", { document: doc, state: requery, lookup_id: "lookup-1", url: L(1).url, approval: "approved" },
-    "Exact metadata URL changed; prepare and approve it again", "tampered query", { httpx: answers });
+    "Exact metadata URL changed; prepare it again", "tampered query", { httpx: answers });
   await run.fails("reference_lookup_fetch", { document: moved, state, lookup_id: "lookup-1", url: L(1).url, approval: "approved" }, "Reference workspace or manuscript changed", "moved", { httpx: answers });
   assert.equal(requests.length, before);
 
@@ -205,7 +203,11 @@ test("lookups: preparation, exact-URL approval, the stubbed fetch and its failur
   assert.ok(requests[before][1].signal instanceof AbortSignal);
   assert.equal(L(1).status, "complete");
   assert.ok(L(1).candidates[0].doiMatch);
-  await run.fails("reference_lookup_fetch", { document: doc, state, lookup_id: "lookup-1", url: L(1).url, approval: "approved" }, "Metadata request was already attempted; no automatic retry", "retry", { httpx: answers });
+  // Fetching again is allowed and replaces the record; no approval text is needed.
+  const again = await review.referenceLookupFetch(doc, state, "lookup-1", L(1).url, null, stubFetch(answers));
+  assert.equal(again.lookups[0].status, "complete");
+  assert.equal(again.lookups[0].approval, null);
+  assert.equal(requests.length, before + 2);
   // Failures are recorded, never support or absence.
   const failures: [number, Answer][] = [
     [2, { raise: "Synthetic timeout" }],

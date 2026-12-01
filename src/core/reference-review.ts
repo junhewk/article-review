@@ -1,7 +1,7 @@
 /**
- * core/src/crp_core/reference_review.py: reference identity and claim/source comparison for the
- * locked pi host. No model transport. Explicit host approval is needed for each exact metadata
- * URL, and the one network request (reference_lookup_fetch) goes only to that URL. Bibliographic
+ * core/src/crp_core/reference_review.py: reference identity and claim/source comparison. No model
+ * transport. Metadata URLs are built here from the saved bibliography (Crossref or OpenAlex only),
+ * and the one network request (reference_lookup_fetch) goes only to that exact URL. Bibliographic
  * matching and verbatim quotes do not certify substantive support.
  */
 import fs from "node:fs";
@@ -152,16 +152,17 @@ export function lookupOf(state: Obj, lookupId: unknown): Obj {
   return item;
 }
 
-/** _approved: the exact URL prepared from the saved bibliography, approved by the reviewer. */
-export function approved(document: Obj, state: Obj, lookupId: unknown, url: unknown, approval: unknown): Obj {
+/**
+ * The exact URL prepared from the saved bibliography. A lookup may be fetched again (its record is
+ * replaced); the URL itself can never be changed by a caller.
+ */
+export function exactLookup(document: Obj, state: Obj, lookupId: unknown, url: unknown): Obj {
   valid(document, state);
   const item = lookupOf(state, lookupId);
-  if (!same(need(item, "status"), "pending")) throw new ReviewError("Metadata request was already attempted; no automatic retry");
   const [query, expected] = metadataQuery(entryOf(state, need(item, "referenceId")), need(item, "provider"), get(item, "searchMode", "doi_first"));
   if (!same(need(item, "url"), expected) || !same(need(item, "query"), query) || !same(url, expected)) {
-    throw new ReviewError("Exact metadata URL changed; prepare and approve it again");
+    throw new ReviewError("Exact metadata URL changed; prepare it again");
   }
-  if (typeof approval !== "string" || !strip(approval)) throw new ReviewError("Reviewer approval of this exact URL is required");
   return item;
 }
 
@@ -209,11 +210,12 @@ function words(v: unknown): string[] {
   return splitWhitespace(v);
 }
 
-export function referenceLookupResult(document: Obj, state: Obj, lookupId: unknown, url: unknown, approval: unknown, payload: unknown = null, error: unknown = null): Obj {
-  const item = approved(document, state, lookupId, url, approval);
+/** `note` is an optional caller note kept with the record (formerly the reviewer's approval text). */
+export function referenceLookupResult(document: Obj, state: Obj, lookupId: unknown, url: unknown, note: unknown = null, payload: unknown = null, error: unknown = null): Obj {
+  const item = exactLookup(document, state, lookupId, url);
   state = fresh(state);
   const record = lookupOf(state, lookupId);
-  record.approval = approval;
+  record.approval = typeof note === "string" && strip(note) ? note : null;
   if (truthy(error)) {
     Object.assign(record, { status: "failed", error: pyStr(error), candidates: [] });
     return state;
@@ -286,18 +288,18 @@ function raiseForStatus(response: Response, url: string): void {
     + `For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/${status}`);
 }
 
-/** One GET of the approved URL (15 s, no redirects); any failure is recorded, never retried. */
-export async function referenceLookupFetch(document: Obj, state: Obj, lookupId: unknown, url: unknown, approval: unknown, fetchFn: Fetch = lookupFetch): Promise<Obj> {
-  // Every URL and approval check comes before any request.
-  const item = approved(document, state, lookupId, url, approval);
+/** One GET of the prepared URL (15 s, no redirects); a failure is recorded, and the caller may fetch again. */
+export async function referenceLookupFetch(document: Obj, state: Obj, lookupId: unknown, url: unknown, note: unknown = null, fetchFn: Fetch = lookupFetch): Promise<Obj> {
+  // Every URL check comes before any request.
+  const item = exactLookup(document, state, lookupId, url);
   try {
     const response = await fetchFn(item.url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(15000),
-      headers: { Accept: "application/json", "User-Agent": "closed-review (approved metadata)" } });
+      headers: { Accept: "application/json", "User-Agent": "articlereviewer/0.1 (metadata lookup)" } });
     raiseForStatus(response, item.url);
     const payload = await response.json();
-    return referenceLookupResult(document, state, lookupId, url, approval, payload);
+    return referenceLookupResult(document, state, lookupId, url, note, payload);
   } catch (e) {
-    return referenceLookupResult(document, state, lookupId, url, approval, null, e instanceof Error ? e.message : String(e));
+    return referenceLookupResult(document, state, lookupId, url, note, null, e instanceof Error ? e.message : String(e));
   }
 }
 
@@ -619,9 +621,9 @@ export const methods: Record<string, { params: string[]; run: (kw: Record<string
   reference_lookup_prepare: { params: ["document", "state", "reference_id", "provider", "search_mode"],
     run: kw => referenceLookupPrepare(kw.document, kw.state, kw.reference_id, kw.provider, has(kw, "search_mode", "doi_first")) },
   reference_lookup_fetch: { params: ["document", "state", "lookup_id", "url", "approval"],
-    run: kw => referenceLookupFetch(kw.document, kw.state, kw.lookup_id, kw.url, kw.approval) },
+    run: kw => referenceLookupFetch(kw.document, kw.state, kw.lookup_id, kw.url, has(kw, "approval", null)) },
   reference_lookup_result: { params: ["document", "state", "lookup_id", "url", "approval", "payload", "error"],
-    run: kw => referenceLookupResult(kw.document, kw.state, kw.lookup_id, kw.url, kw.approval, has(kw, "payload", null), has(kw, "error", null)) },
+    run: kw => referenceLookupResult(kw.document, kw.state, kw.lookup_id, kw.url, has(kw, "approval", null), has(kw, "payload", null), has(kw, "error", null)) },
   reference_choose_identity: { params: ["document", "state", "reference_id", "lookup_id", "candidate_key", "reason"],
     run: kw => referenceChooseIdentity(kw.document, kw.state, kw.reference_id, kw.lookup_id, kw.candidate_key, kw.reason) },
   reference_attach_pdf: { params: ["document", "state", "reference_id", "path"], run: kw => referenceAttachPdf(kw.document, kw.state, kw.reference_id, kw.path) },
