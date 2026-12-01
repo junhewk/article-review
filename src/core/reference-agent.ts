@@ -35,7 +35,7 @@ type Obj = Record<string, any>;
 
 export const VERSION = "scholarly-agent-1";
 export const INDEX_LINK_LIMIT = 12;
-export const CONTRACT = "scholarly-derived-coverage-3";
+export const CONTRACT = "scholarly-derived-coverage-4";
 export const OBJECTIVES: Record<string, string> = {
   index: "등록된 원고 출처를 읽고 인용 표시가 붙은 정확한 주장과 참고문헌 ID를 연결한다. "
     + "sources의 entrypoint로 원고 목차를 확인한 뒤 실제 구절을 읽고 연결을 제안한다. "

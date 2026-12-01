@@ -21,7 +21,7 @@ import { SCOPING_PREPARATION, SCOPING_FACT_LIMIT, isScopingPreparationPolicy, sc
 
 type Obj = Record<string, any>;
 
-export const VERSION = "passage-review-1";
+export const VERSION = "passage-review-2";
 export const PROPOSAL_GATE = "passage-grounding-1";
 export const INDEPENDENT_REVIEWS = "independent-prose-methodology-1";
 const SHORT_SELECTIONS = "task-local-passage-selections-1";
