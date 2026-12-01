@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { CorrectableToolInput, ReviewError } from "./errors.ts";
 import { hash } from "./reference-review.ts";
 import { cpFind, cpLength, cpSlice } from "./compat/text.ts";
-import { IDENT, obj } from "./web-review.ts";
+import { IDENT, obj } from "./schema.ts";
 import { dget, find, fresh, get, isDict, iter, key, need, pySet, same, truthy, wellFormed } from "./python-values.ts";
 
 type Obj = Record<string, any>;

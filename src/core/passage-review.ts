@@ -10,7 +10,7 @@ import { executionPolicy } from "./task-execution.ts";
 import { resources } from "./assets.ts";
 import { contentHash } from "./compat/json.ts";
 import { casefold, cpLength, cpSlice, rstrip, strip } from "./compat/text.ts";
-import { IDENT, TEXT, array, checkValue, enumOf, obj } from "./web-review.ts";
+import { IDENT, TEXT, array, checkValue, enumOf, obj } from "./schema.ts";
 import { contains, dget, find, fresh, get, isDict, iter, key, need, pySet, same, substring, truthy } from "./python-values.ts";
 import { METHODOLOGY_PROFILES, METHODOLOGY_SYSTEM, sectionFocus, type SectionFocus } from "./methodology-profiles.ts";
 import { METHOD_UNIT_BUDGET } from "./passage-budget.ts";

@@ -8,7 +8,7 @@ import { resolveInputBound, splitlinesKeepends } from "./reference-selections.ts
 import * as context from "./reference-context.ts";
 import * as meaning from "./citation-meaning.ts";
 import { cpLength, cpSlice, rstrip, strip } from "./compat/text.ts";
-import { IDENT, TEXT, array, checkValue, enumOf, obj } from "./web-review.ts";
+import { IDENT, TEXT, array, checkValue, enumOf, obj } from "./schema.ts";
 import { contains, dget, fresh, isDict, iter, key, need, pySet, pySorted, same, truthy } from "./python-values.ts";
 
 type Obj = Record<string, any>;

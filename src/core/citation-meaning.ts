@@ -1,7 +1,7 @@
 /** Reviewer-owned meaning decisions. Provenance and state checks, never an entailment judge. */
 import { CorrectableToolInput, ReviewError } from "./errors.ts";
 import { hash } from "./reference-review.ts";
-import { IDENT, TEXT, array, enumOf, obj } from "./web-review.ts";
+import { IDENT, TEXT, array, enumOf, obj } from "./schema.ts";
 import { cpLength } from "./compat/text.ts";
 
 type Obj = Record<string, any>;

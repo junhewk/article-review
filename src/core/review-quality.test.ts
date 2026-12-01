@@ -1,7 +1,7 @@
 /** Behavioral regressions found while auditing review quality; no model or answer key. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blocks, webReviewStart, webReviewTool } from "./web-review.ts";
+import { blocks } from "./schema.ts";
 import { passageFailUnit, passageFinish, passageOpenUnit, passagePlan, passageStart, passageTool } from "./passage-review.ts";
 
 const segment = (n: number, kind: string, text: string) => ({ segment_id: `s${n}`, locator: `p:${n}`, kind, text });
@@ -18,15 +18,6 @@ test("body headings other than Introduction end the abstract without changing so
     assert.deepEqual(rows.map(b => b.section), ["abstract", "abstract", "body", "body", "body", "body"], heading);
     assert.deepEqual(document, original);
     assert.deepEqual(rows.map(b => [b.id, b.text]), document.segments.map(b => [b.segment_id, b.text]));
-    const state = webReviewStart(document);
-    const search = (scope: string, query: string) => webReviewTool(document, state, "search_source", { query, scope }).result;
-    assert.deepEqual(search("body", "broader claim").matches.map((b: any) => b.id), ["s4"]);
-    assert.equal(search("abstract", "broader claim").total, 0);
-    assert.equal(search("abstract", "qualified abstract").total, 1);
-    assert.deepEqual(state.readIds, [], "searches never grant reading credit");
-    const read = webReviewTool(document, state, "read_passages", { ids: ["s4"] });
-    assert.equal(read.result.blocks[0].section, "body");
-    assert.equal(read.result.blocks[0].text, document.segments[3].text);
   }
 });
 

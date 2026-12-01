@@ -1,7 +1,7 @@
 /** Broader reading contexts over frozen source blocks, with task-scoped exact-range receipts. */
 import { createHash } from "node:crypto";
 import { ReviewError } from "./errors.ts";
-import { casefold, cpLength, cpSlice, strip } from "./compat/text.ts";
+import { casefold, cpFind, cpLength, cpSlice, strip } from "./compat/text.ts";
 
 type Document = { sha256: string; segments: Array<{ segment_id: string; locator: string; kind: string; text: string }> };
 export type SourceSpan = { blockId: string; start: number; end: number };
@@ -221,3 +221,31 @@ export function contiguousSourcePassages(source: Record<string, any>, selections
 export const methods = {
   source_reading_groups: { params: ["document"], run: (kw: Record<string, any>) => sourceReadingGroups(kw.document) },
 };
+
+/** Quotations a record carries must be exact ranges of the original blocks, within bounds. */
+export function validateArgumentEvidence(document: Record<string, any>, quotes: Record<string, any>[]): void {
+  if (!Array.isArray(quotes) || quotes.length > 64) throw new ReviewError("Choose bounded source evidence");
+  const blocks = new Map((document as Document).segments.map((b) => [b.segment_id, b]));
+  let characters = 0;
+  for (const q of quotes) {
+    const block = blocks.get(q.blockId) as Document["segments"][number] | undefined;
+    if (!block || typeof q.quote !== "string" || !q.quote.length) throw new ReviewError("Evidence must match the original source");
+    let start = q.start ?? q.span?.start, end = q.end ?? q.span?.end;
+    if (start === undefined && end === undefined) {
+      start = cpFind(block.text, q.quote); end = start + cpLength(q.quote);
+      if (start < 0 || cpFind(block.text, q.quote, start + 1) >= 0)
+        throw new ReviewError("Choose an exact source range for repeated quotation text");
+    }
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end <= start
+      || end > cpLength(block.text) || cpSlice(block.text, start, end) !== q.quote)
+      throw new ReviewError("Evidence range must match the original source");
+    if (q.highlight !== undefined && (typeof q.highlight === "string"
+      ? !q.highlight.length || !q.quote.includes(q.highlight)
+      : !q.highlight || !Number.isSafeInteger(q.highlight.start)
+        || !Number.isSafeInteger(q.highlight.end) || q.highlight.start < start
+        || q.highlight.end > end || q.highlight.end <= q.highlight.start))
+      throw new ReviewError("A highlight must be inside its primary source passage");
+    characters += cpLength(q.quote);
+  }
+  if (characters > 32000) throw new ReviewError("Choose at most 32,000 source characters for one record");
+}

@@ -11,7 +11,7 @@ import { QUOTE_ORIGINAL, english, pick, pyRepr } from "./language.ts";
 import { contentHash } from "./compat/json.ts";
 import { casefold, cpLength, cpSlice, rstrip, splitWhitespace, strip } from "./compat/text.ts";
 import { DOI, localReport, metadataItems, metadataUrl, normalized, partitionSegments } from "./references.ts";
-import { IDENT, QUOTE, TEXT, array, blocks, checkValue, enumOf, obj } from "./web-review.ts";
+import { IDENT, QUOTE, TEXT, array, blocks, checkValue, enumOf, obj } from "./schema.ts";
 import { contains, dget, find, fresh, get, isDict, iter, need, pySet, pySorted, reversed, same, substring, truthy } from "./python-values.ts";
 import { htmlData } from "./html-text.ts";
 

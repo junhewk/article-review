@@ -1,7 +1,7 @@
 /** Bounded manuscript reading for citation disambiguation, never cited-source support. */
 import { ReviewError } from "./errors.ts";
 import * as selections from "./reference-selections.ts";
-import { blocks } from "./web-review.ts";
+import { blocks } from "./schema.ts";
 import { partitionSegments } from "./references.ts";
 import { cpLength } from "./compat/text.ts";
 import { POLICY as MEANING_POLICY } from "./citation-meaning.ts";

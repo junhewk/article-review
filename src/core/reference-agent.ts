@@ -27,7 +27,7 @@ import { referenceSkill } from "./reference-skill.ts";
 import { executionPolicy } from "./task-execution.ts";
 import { CONCERN_POLICY, CONCERN_INSTRUCTION, EXCLUSIVE_POLICY, EXCLUSIVE_INSTRUCTION, CHOICE_SCHEMA, decodeConcern, concernDisposition, validateConcernInput } from "./citation-concern.ts";
 import { INDEX_SUBMISSION, INDEX_SUBMISSION_INSTRUCTION, validateIndexSubmission, indexSubmission, requireIndexSubmission } from "./reference-index-submission.ts";
-import { IDENT, TEXT, blocks, checkValue, obj } from "./web-review.ts";
+import { IDENT, TEXT, blocks, checkValue, obj } from "./schema.ts";
 import { dumps } from "./compat/json.ts";
 import { cpCompare, cpFind, cpLength, cpSlice, strip } from "./compat/text.ts";
 import { find, fresh, isDict, key, pySet, same, substring, truthy } from "./python-values.ts";

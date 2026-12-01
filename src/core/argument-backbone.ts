@@ -1,11 +1,10 @@
 /** A fresh main-argument reconstruction, separate from paragraph-by-paragraph graph building. */
 import { CorrectableToolInput, ReviewError } from "./errors.ts";
 import { check, roomy } from "./language.ts";
-import { checkValue } from "./web-review.ts";
+import { checkValue } from "./schema.ts";
 import { executionPolicy } from "./task-execution.ts";
-import { validateArgumentEvidence } from "./argument-map.ts";
 import { sourceReadingGroups, readingDirectory, readSourceGroup, resolveSourceSelections,
-  startSourceReading, contiguousSourcePassages, type SourceReadingState } from "./source-reading.ts";
+  startSourceReading, contiguousSourcePassages, validateArgumentEvidence, type SourceReadingState } from "./source-reading.ts";
 
 type Obj = Record<string, any>;
 export const BACKBONE_VERSION = "argument-draft-1";

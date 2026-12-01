@@ -1,7 +1,7 @@
 /** core/src/crp_core/reference_navigation.py: bounded literal source navigation, not semantic ranking or review. */
 import { ReviewError } from "./errors.ts";
 import { casefold, cpSlice } from "./compat/text.ts";
-import { IDENT, TEXT, obj } from "./web-review.ts";
+import { IDENT, TEXT, obj } from "./schema.ts";
 import { fresh, get, iter, need, substring } from "./python-values.ts";
 
 type Obj = Record<string, any>;

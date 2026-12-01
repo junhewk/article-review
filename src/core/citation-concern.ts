@@ -1,6 +1,6 @@
 /** Structural consistency, not a semantic judge or automatic question generator. */
 import { CorrectableToolInput, ReviewError } from "./errors.ts";
-import { TEXT, checkValue, enumOf, obj } from "./web-review.ts";
+import { TEXT, checkValue, enumOf, obj } from "./schema.ts";
 export const CONCERN_POLICY = "explicit-contradiction-disposition-1";
 export const EXCLUSIVE_POLICY = "exclusive-citation-disposition-2";
 export const CHOICE_SCHEMA = obj({ kind: enumOf("question", "no_question"), text: TEXT });
