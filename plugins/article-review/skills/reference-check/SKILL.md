@@ -25,11 +25,14 @@ same value to every call, `open_source` included.
 2. `references_check` with `work_dir` and `language`. Read `issues` and `entries`
    (each has a `referenceId`, such as `ref-0012`, shown to the user as `R12`).
 3. For the entries worth checking, call `references_lookup`. Calling it again repeats the request,
-   for example after a network failure or with the other provider or search mode.
+   for example after a network failure or with the other provider or search mode. A record also
+   shows retractions, expressions of concern and corrections (Crossref, including the Retraction
+   Watch Database, and OpenAlex), so look up every entry when the user wants retracted citations
+   found.
 4. When a candidate is clearly the cited work, `references_choose_identity` records it with a reason.
 5. `references_check` again refreshes `references/report.md` in the work folder and returns
-   `summary`: format issues and the looked-up entries without a single matching record, with
-   counts for the rest. Show it to the user exactly as returned and do not expand it.
+   `summary`: retraction, concern and correction notices first, then format issues and the
+   looked-up entries without a single matching record, with counts for the rest. Show it to the user exactly as returned and do not expand it.
 
 ## Reading the results
 
@@ -38,6 +41,10 @@ same value to every call, `open_source` included.
 - `metadata_difference`: a record was found but a field differs (author name, year).
 - `candidate_only`, `ambiguous`, `unresolved`, `not_checked`: no single matching record. A missing
   or failed record is not proof that a reference is fabricated or does not exist.
+- `notices`: a retraction, expression of concern or correction on a record that could be the cited
+  work. Only looked-up entries are checked, and a record without a notice may still have one that
+  is not indexed. Citing a retracted work is not always wrong (a paper may discuss the
+  retraction); say what the notice is and let the user judge.
 - Parsing may miss or merge entries; `boundaryUnverified` entries are provisional paragraphs.
 
 Lookups send bibliography text or DOIs to Crossref or OpenAlex.

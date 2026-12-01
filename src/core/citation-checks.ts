@@ -1,7 +1,8 @@
 /** Separate deterministic format and bibliography-record checks. No model or network here.
  * Basic checks use only saved replies from the exact metadata URLs built from the saved entries. */
 import { localReport, normalized } from "./references.ts";
-import { referenceStart, valid } from "./reference-review.ts";
+import { identityOf, referenceStart, valid } from "./reference-review.ts";
+import { mergeNotices } from "./update-notices.ts";
 import { structureOf } from "./document-structure.ts";
 
 type Obj = Record<string, any>;
@@ -32,6 +33,7 @@ export function citationChecks(document: Obj, supplied: Obj | null = null): Obj 
       const matched = !entry.boundaryUnverified && recordFound && !fieldDifferences.length;
       return { lookupId: lookup.id, provider: lookup.provider, url: lookup.url, key: candidate.key,
         title: candidate.title ?? null, doi: actualDoi || null, authors: candidate.authors ?? [], year: year || null,
+        notices: candidate.notices ?? [],
         status: matched ? "matching_record" : doiMatch || recordFound ? "metadata_difference" : "candidate_only",
         recordFound, fieldDifferences,
         fieldChecks: { titleExcerptMatch: titleMatch, doiMatch, authorNameOverlap: authorOverlap, yearMentionMatch: yearMatch },
@@ -42,11 +44,15 @@ export function citationChecks(document: Obj, supplied: Obj | null = null): Obj 
     const matches = candidates.filter((c: Obj) => c.status === "matching_record");
     const identities = new Set(matches.map((c: Obj) => c.doi || c.key));
     const attempted = lookups.filter((l: Obj) => l.status !== "pending");
+    // A notice counts for the entry when its record could be the cited work: matching, differing only in
+    // fields, or the identity the reviewer chose. A notice on a mere candidate is not the entry's.
+    const chosen = identityOf(state, entry.reference_id)?.key;
+    const notices = mergeNotices(candidates.filter((c: Obj) => c.status !== "candidate_only" || c.key === chosen).map((c: Obj) => c.notices));
     return { referenceId: entry.reference_id, text: entry.text, boundaryUnverified: entry.boundaryUnverified === true,
       status: identities.size > 1 ? "ambiguous" : matches.length ? "matching_record"
         : candidates.some((c: Obj) => c.status === "metadata_difference") ? "metadata_difference"
         : candidates.length ? "candidate_only" : attempted.length ? "unresolved" : "not_checked",
-      candidates, attempts: lookups.map((l: Obj) => ({ id: l.id, provider: l.provider, url: l.url,
+      notices, candidates, attempts: lookups.map((l: Obj) => ({ id: l.id, provider: l.provider, url: l.url,
         status: l.status, error: l.error ?? null })), fabricationProven: false,
     };
   });
@@ -60,7 +66,8 @@ export function citationChecks(document: Obj, supplied: Obj | null = null): Obj 
     basic: { scope: "bibliographic_records_only", modelCalls: 0, fulltextFetch: false, entries: basic,
       limits: ["A matching bibliographic record is not proof of source content or substantive citation support.",
         "Missing, failed, ambiguous and unindexed records are unresolved, not proof of a fabricated or nonexistent citation.",
-        "Reading this report makes no lookup; each lookup is a separate request to the exact URL built from the entry."] },
+        "Reading this report makes no lookup; each lookup is a separate request to the exact URL built from the entry.",
+        "Retractions, expressions of concern and corrections are read from the records looked up; an entry not looked up, or a record without a notice, may still have one."] },
     deep: { scope: "citation_content", experimental: true, requiresExplicitSelection: true,
       fulltextLimitations: "Experimental. Full-text retrieval has limitations: access restrictions, missing/indexed versions, unavailable PDFs and unreadable content can prevent a comparison. Missing text is not contradiction." },
   };

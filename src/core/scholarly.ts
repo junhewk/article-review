@@ -20,6 +20,7 @@ import { casefold, cpLength, cpOffset, cpSlice, isalnum, isdigit, rstrip, strip 
 import { Element, XmlError, fromstring } from "./compat/etree.ts";
 import { DOI, quote, urlencode } from "./references.ts";
 import { abstractOf, hash } from "./reference-review.ts";
+import { updateNotices } from "./update-notices.ts";
 import { isDict, same, truthy } from "./python-values.ts";
 import { unpaywallEmail } from "./scholarly-settings.ts";
 
@@ -602,9 +603,11 @@ export function normalize(provider: unknown, body: unknown): Obj[] {
       const abstract = abstractOf("crossref", r);
       const dates: Obj = {};
       for (const k of ["published", "published-online", "published-print", "posted", "issued"]) if (Object.hasOwn(r, k)) dates[k] = r[k];
+      const notices = updateNotices("crossref", r);
       return candidate(provider, rid, title, authors, year, abstract, {
         doi: doi(item(r, "DOI")),
         publicationType: pget(r, "type", "unknown"),
+        ...(notices.length ? { notices } : {}),
         bibliography: {
           journal: pget(r, "container-title", []),
           journalAbbreviations: pget(r, "short-container-title", []),
@@ -635,9 +638,11 @@ export function normalize(provider: unknown, body: unknown): Obj[] {
       const biblio: Obj = {};
       for (const [k, v] of [["volume", "volume"], ["issue", "issue"]]) biblio[k] = pget(pget(r, "biblio", {}), v, "");
       const pages = join("-", [pget(pget(r, "biblio", {}), "first_page"), pget(pget(r, "biblio", {}), "last_page")].filter(truthy));
+      const notices = updateNotices("openalex", r);
       return candidate(provider, rid, title, authors, year, abstract, {
         doi: doi(pget(r, "doi")),
         publicationType: pget(r, "type", "unknown"),
+        ...(notices.length ? { notices } : {}),
         pmcid: pmcid.slice(pmcid.lastIndexOf("/") + 1),
         publicationLink: null,
         bibliography: { journal, dates: { published }, issn, ...biblio, pages },

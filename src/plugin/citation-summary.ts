@@ -18,6 +18,7 @@ const LABELS = {
     statuses: { running: "진행 중", awaiting_user: "확인 대기", complete: "완료", stopped: "중단", failed: "실패" } as Record<string, string>,
     verdicts: { supported: "지지", partial: "부분 지지", contradicted: "상충", unresolved: "미해결" } as Record<string, string>,
     checkpoints: { identity: "문헌 신원 선택", materials: "원문 자료 필요" } as Record<string, string>,
+    noticeKinds: { retraction: "철회됨", concern: "우려 표명", correction: "정정 있음" } as Record<string, string>,
   },
   en: {
     title: "Citation check", none: "No citing links yet.", indexing: "Indexing: linking citing claims to references.",
@@ -31,6 +32,7 @@ const LABELS = {
     statuses: { running: "running", awaiting_user: "waiting for you", complete: "complete", stopped: "stopped", failed: "failed" } as Record<string, string>,
     verdicts: { supported: "supported", partial: "partial", contradicted: "contradicted", unresolved: "unresolved" } as Record<string, string>,
     checkpoints: { identity: "choose the cited work", materials: "source text needed" } as Record<string, string>,
+    noticeKinds: { retraction: "retracted", concern: "expression of concern", correction: "corrected" } as Record<string, string>,
   },
 };
 type Labels = (typeof LABELS)["ko"];
@@ -48,7 +50,17 @@ function outcome(job: Obj, link: Obj, t: Labels): string {
   return [t.verdicts[latest.verdict] ?? latest.verdict, latest.question && t.hasQuestion,
     latest.meaningReview?.status === "model_resolved" && t.modelMeaning, latest.stale && t.stale].filter(Boolean).join(" · ");
 }
-const line = (job: Obj, link: Obj, t: Labels) => `${link.id} ${refs(link)} “${clip(link.claim?.quote, 50)}” → ${outcome(job, link, t)}`;
+/** Notices on the records bound to the link's cited works (update-notices.ts): "R3 retracted". */
+function notices(state: Obj, job: Obj, link: Obj, t: Labels): string[] {
+  return (link.referenceIds ?? []).flatMap((rid: string) => {
+    const id = job.bindings?.[rid]?.candidateId;
+    const record = id && (state.lookups ?? []).flatMap((l: Obj) => l.candidates ?? []).find((c: Obj) => c.id === id);
+    const kinds = [...new Set(((record?.notices ?? []) as Obj[]).filter(n => !n.self).map(n => n.kind))];
+    return kinds.map(k => `${shortRef(rid)} ${t.noticeKinds[k] ?? k}`);
+  });
+}
+const line = (state: Obj, job: Obj, link: Obj, t: Labels) =>
+  `${link.id} ${refs(link)} “${clip(link.claim?.quote, 50)}” → ${[outcome(job, link, t), ...notices(state, job, link, t)].join(" · ")}`;
 
 function progress(job: Obj, t: Labels) {
   const links: Obj[] = job.links ?? [];
@@ -67,7 +79,7 @@ export function summary(state: Obj, jobId: string | null, language: Language, re
   if (!job) return blocks(`**${t.title}**`, t.none);
   const links: Obj[] = job.links ?? [];
   return blocks(`**${t.title}** (${progress(job, t)})`, !job.indexFinished ? t.indexing : null,
-    links.length ? links.map(l => `- ${line(job, l, t)}`) : t.none, checkpoint(job, t), `${t.full}: ${reportPath}`);
+    links.length ? links.map(l => `- ${line(state, job, l, t)}`) : t.none, checkpoint(job, t), `${t.full}: ${reportPath}`);
 }
 
 export function report(state: Obj, jobId: string | null, language: Language, sourceName: string): string {
@@ -80,7 +92,7 @@ export function report(state: Obj, jobId: string | null, language: Language, sou
   if (!job.indexFinished) out.push(t.indexing, "");
   for (const link of job.links ?? []) {
     const list = assessments(job, link), latest = list.at(-1);
-    out.push(`- **${line(job, link, t)}**`, `  - ${t.claim}: ${quoted(link.claim ?? {})}`);
+    out.push(`- **${line(state, job, link, t)}**`, `  - ${t.claim}: ${quoted(link.claim ?? {})}`);
     if (latest) {
       if (latest.question) out.push(`  - ${t.question}: ${flat(latest.question)}`);
       else if (latest.noQuestionReason) out.push(`  - ${t.noQuestion}: ${flat(latest.noQuestionReason)}`);

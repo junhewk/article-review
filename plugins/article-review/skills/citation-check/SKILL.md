@@ -16,7 +16,9 @@ task's contract and the packaged `reference-review` skill govern the tools.
    and PMC, Europe PMC, OpenAlex, DataCite, arXiv, bioRxiv/medRxiv, Unpaywall) and returns what it
    found. Follow `acquisition.nextActions` until none remain, then `finish_reference_preparation`.
 3. **Assess.** Freeze the claim's components from the manuscript, read the cited source, and save
-   one comparison per component (`save_reference_assessment`). A question is optional and only for
+   one comparison per component (`save_reference_assessment`). If the cited work's record carries
+   `notices` (a retraction, an expression of concern, a correction), say so in the assessment's
+   limits; the summary marks it on the link. A question is optional and only for
    a concrete doubt.
 
 ## Workflow

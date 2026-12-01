@@ -120,11 +120,16 @@ Full report (questions, reasons, impact, author answers, source passages): …/m
 ```
 
 **Reference check** (skill `reference-check`). It checks bibliography format and consistency and
-looks up records at Crossref or OpenAlex. The summary lists only what needs attention and counts
-the rest; `references/report.md` has every entry.
+looks up records at Crossref or OpenAlex. A record also shows retractions, expressions of concern
+and corrections (from the publisher or the Retraction Watch Database). The summary lists only what
+needs attention and counts the rest; `references/report.md` has every entry.
 
 ```text
 **Reference check** (24 references · citation style numbered · parse confidence high)
+
+1 retraction, concern or correction notice
+- R3 retraction (Retraction Watch · 2022-05-01 · notice 10.1000/xyz): Lee H. Signage trial. Test J. 20…
+(checked only in the 6 of 24 entries looked up)
 
 1 format issue
 - In-text citation [25] has no detected bibliography entry.

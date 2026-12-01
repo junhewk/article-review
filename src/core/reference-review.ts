@@ -15,6 +15,7 @@ import { IDENT, QUOTE, TEXT, array, blocks, checkValue, enumOf, obj } from "./sc
 import { contains, dget, find, fresh, get, isDict, iter, need, pySet, pySorted, reversed, same, substring, truthy } from "./python-values.ts";
 import { htmlData } from "./html-text.ts";
 import { structureOf } from "./document-structure.ts";
+import { updateNotices } from "./update-notices.ts";
 
 type Obj = Record<string, any>;
 
@@ -239,6 +240,9 @@ export function referenceLookupResult(document: Obj, state: Obj, lookupId: unkno
       ? iter(dget(source, "author", [])).filter(isDict).map((a: Obj) => joinStr([get(a, "given"), get(a, "family")].filter(truthy))).slice(0, 12)
       : iter(dget(source, "authorships", [])).filter(isDict).map((a: Obj) => dget(dget(a, "author", {}), "display_name", "")).slice(0, 12);
     candidate.abstract = abstractOf(provider, source);
+    // Retractions, concerns and corrections the record carries (update-notices.ts); kept only when present.
+    const notices = updateNotices(provider, source);
+    if (notices.length) candidate.notices = notices;
     candidate.differences = [];
     const bibliography = normalized(need(entry, "text"));
     if (truthy(get(candidate, "title")) && !substring(bibliography, normalized(candidate.title))) {

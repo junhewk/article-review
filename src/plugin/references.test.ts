@@ -59,6 +59,29 @@ test("references_check parses the bibliography and reports local issues without 
   assert.equal(fs.statSync(report.outputs.json).mode & 0o077, 0);
 });
 
+test("a looked-up record's retraction is shown first, with its source; the report credits Retraction Watch", async t => {
+  const { file, server } = setup(t);
+  const { work_dir } = await server.call("open_source", { path: file });
+  setLookupFetch((async (url: string) => {
+    requests.push(String(url));
+    return new Response(JSON.stringify({ message: { DOI: "10.1234/test-one", title: ["Road markings"], author: [{ given: "J", family: "Smith" }],
+      published: { "date-parts": [[2020]] }, "updated-by": [{ type: "retraction", DOI: "10.1234/retraction", source: "retraction-watch",
+        updated: { "date-parts": [[2022, 5, 1]] } }] } }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as unknown as Fetch);
+  t.after(() => setLookupFetch(refuse));
+  await server.call("references_lookup", { work_dir, reference_id: "ref-0001" });
+  const report = await server.call("references_check", { work_dir });
+  assert.equal(report.summary.split("\n\n")[1], ["1 retraction, concern or correction notice",
+    "- R1 retraction (Retraction Watch · 2022-05-01 · notice 10.1234/retraction): Smith J. Road markings. Test Journal. 2020;1:1-3.…",
+    "(checked only in the 1 of 2 entries looked up)"].join("\n"));
+  const md = fs.readFileSync(report.outputs.markdown, "utf8");
+  assert.match(md, /## Retractions, concerns and corrections\n\n- R1 retraction \(Retraction Watch · 2022-05-01 · notice 10\.1234\/retraction\)/);
+  assert.match(md, /- \*\*R1\*\* \[matching\] Smith J\. Road markings[^\n]*\n  - retraction \(Retraction Watch/);
+  assert.match(md, /Retraction data: Crossref, including the Retraction Watch Database/);
+  const korean = await server.call("references_check", { work_dir, language: "ko" });
+  assert.match(korean.summary, /\n\n철회·우려·정정 기록 1건\n- R1 철회 \(Retraction Watch · 2022-05-01 · 공지 10\.1234\/retraction\): /);
+});
+
 test("a lookup fetches the exact URL built from the entry, can be repeated, and an identity can be recorded", async t => {
   const { file, server } = setup(t);
   const { work_dir } = await server.call("open_source", { path: file });

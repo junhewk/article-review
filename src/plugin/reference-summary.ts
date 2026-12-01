@@ -5,6 +5,7 @@
  * no model text appears here.
  */
 import { blocks, clip, flat, shortRef, type Language, type Obj } from "./present.ts";
+import { RETRACTION_WATCH_CREDIT, type Notice } from "../core/update-notices.ts";
 
 const LABELS = {
   ko: {
@@ -14,6 +15,14 @@ const LABELS = {
     lookups: (n: number) => `서지 조회 ${n}개`, noLookups: (n: number) => `서지 조회 전 (항목 ${n}개)`,
     full: "전체(항목 원문, 조회 기록, 한계)", format: "형식과 일관성", records: "서지 기록", limits: "한계", record: "기록",
     differs: "다른 필드", provisional: "경계 미확인", notProof: "기록이 없다고 해서 존재하지 않는다는 뜻은 아님",
+    notices: (n: number) => `철회·우려·정정 기록 ${n}건`, noticeHeading: "철회·우려·정정",
+    noticeCoverage: (looked: number, total: number) => `(조회한 항목 ${looked}/${total}개에서만 확인)`,
+    noticeKinds: { retraction: "철회", concern: "우려 표명", correction: "정정" } as Record<string, string>,
+    noticeTypes: { partial_retraction: "부분 철회", withdrawal: "철회(취하)", removal: "삭제", erratum: "정오표", addendum: "추록",
+      clarification: "해명" } as Record<string, string>,
+    noticeSelf: (kind: string) => `기록 자체가 ${kind} 공지`, noticeOf: "대상", notice: "공지",
+    sources: { publisher: "출판사", "retraction-watch": "Retraction Watch", openalex: "OpenAlex", crossref: "Crossref" } as Record<string, string>,
+    credit: "철회 자료: Crossref (Retraction Watch Database 포함, The Center for Scientific Integrity).",
     styles: { numbered: "번호식", author_year: "저자-연도", notes: "각주식", unknown: "불명" } as Record<string, string>,
     levels: { high: "높음", medium: "보통", low: "낮음" } as Record<string, string>,
     statuses: { matching_record: "일치", metadata_difference: "필드 차이", candidate_only: "후보만", ambiguous: "여럿 일치",
@@ -37,6 +46,7 @@ const LABELS = {
       ["Reading this report makes no lookup", "보고서를 읽는 것만으로는 조회하지 않습니다. 조회는 항목으로 만든 URL에 한 번씩 따로 요청합니다."],
       ["The bibliography was found by the form of its entries", "참고문헌 제목 없이 항목의 형식으로 찾은 참고문헌입니다. 시작 위치를 확인하세요."],
       ["The bibliography's place was set by the agent", "참고문헌 위치는 에이전트가 정했습니다."],
+      ["Retractions, expressions of concern and corrections are read", "철회·우려 표명·정정은 조회한 기록에서만 읽습니다. 조회하지 않은 항목이나 공지가 없는 기록도 실제로는 철회됐을 수 있습니다."],
     ] as Array<[string, string]>,
   },
   en: {
@@ -46,6 +56,14 @@ const LABELS = {
     lookups: (n: number) => `${n} looked up`, noLookups: (n: number) => `No lookups yet (${n} entries)`,
     full: "Full report (entry text, lookups, limits)", format: "Format and consistency", records: "Bibliographic records", limits: "Limits", record: "record",
     differs: "differs", provisional: "boundary unverified", notProof: "a missing record is not proof the work does not exist",
+    notices: (n: number) => `${n} retraction, concern or correction notice${n === 1 ? "" : "s"}`, noticeHeading: "Retractions, concerns and corrections",
+    noticeCoverage: (looked: number, total: number) => `(checked only in the ${looked} of ${total} entries looked up)`,
+    noticeKinds: { retraction: "retraction", concern: "expression of concern", correction: "correction" } as Record<string, string>,
+    noticeTypes: { partial_retraction: "partial retraction", withdrawal: "withdrawal", removal: "removal", erratum: "erratum", addendum: "addendum",
+      clarification: "clarification" } as Record<string, string>,
+    noticeSelf: (kind: string) => `the record is itself a ${kind} notice`, noticeOf: "about", notice: "notice",
+    sources: { publisher: "publisher", "retraction-watch": "Retraction Watch", openalex: "OpenAlex", crossref: "Crossref" } as Record<string, string>,
+    credit: RETRACTION_WATCH_CREDIT,
     styles: { numbered: "numbered", author_year: "author–year", notes: "notes", unknown: "unknown" } as Record<string, string>,
     levels: { high: "high", medium: "medium", low: "low" } as Record<string, string>,
     statuses: { matching_record: "matching", metadata_difference: "field difference", candidate_only: "candidate only", ambiguous: "ambiguous",
@@ -70,6 +88,14 @@ function issueLine(t: Labels, issue: Obj): string {
   return subject ? `${label}: ${shortRef(subject)}` : `${label} (${flat(issue.message)})`;
 }
 
+/** One notice: its kind, then where it came from, when, and the notice's DOI (or the work a notice record is about). */
+function noticeText(t: Labels, n: Notice): string {
+  const kind = t.noticeTypes[n.type] ?? t.noticeKinds[n.kind] ?? n.type;
+  const detail = [n.sources.map(s => t.sources[s] ?? s).join(", "), n.date, n.doi ? `${n.self ? t.noticeOf : t.notice} ${n.doi}` : null].filter(Boolean).join(" · ");
+  return `${n.self ? t.noticeSelf(kind) : kind}${detail ? ` (${detail})` : ""}`;
+}
+const flagged = (entries: Obj[]) => entries.flatMap(e => (e.notices ?? []).map((n: Notice) => ({ entry: e, notice: n })));
+
 function differences(t: Labels, entry: Obj): string {
   const fields = [...new Set(entry.candidates.flatMap((c: Obj) => c.fieldDifferences ?? []))] as string[];
   return fields.length ? ` (${fields.map(f => t.fields[f] ?? f).join(", ")})` : "";
@@ -80,9 +106,13 @@ export function summary(report: Obj, language: Language, reportPath: string): st
   const looked = entries.filter(e => e.status !== "not_checked");
   const counts = STATUS_ORDER.map(s => [s, looked.filter(e => e.status === s).length] as const).filter(([, n]) => n);
   const attention = looked.filter(e => e.status !== "matching_record");
+  const notices = flagged(entries);
   return blocks(
     `**${t.title}** (${t.references(m.referenceCount)} · ${t.style} ${t.styles[m.citationStyle] ?? m.citationStyle} · `
       + `${t.confidence} ${t.levels[m.parseConfidence] ?? m.parseConfidence})`,
+    notices.length ? [t.notices(notices.length),
+      ...capped(t, notices.map(({ entry, notice }) => `- ${shortRef(entry.referenceId)} ${noticeText(t, notice)}: ${clip(entry.text, 50)}`)),
+      ...(looked.length < entries.length ? [t.noticeCoverage(looked.length, entries.length)] : [])] : null,
     m.warnings.length ? [`${t.warnings}`, ...m.warnings.map((w: string) => `- ${sentence(t, w)}`)] : null,
     m.issues.length ? [t.issues(m.issues.length), ...capped(t, m.issues.map((i: Obj) => `- ${issueLine(t, i)}`))] : t.noIssues,
     looked.length
@@ -99,12 +129,17 @@ export function markdown(report: Obj, sourceName: string, language: Language): s
     `${t.references(m.referenceCount)} · ${t.style} ${t.styles[m.citationStyle] ?? m.citationStyle} · ${t.confidence} ${t.levels[m.parseConfidence] ?? m.parseConfidence}`, ""];
   if (m.warnings.length) out.push(`## ${t.warnings}`, "", ...m.warnings.map((w: string) => `- ${sentence(t, w)}`), "");
   out.push(`## ${t.format}`, "", ...(m.issues.length ? m.issues.map((i: Obj) => `- ${issueLine(t, i)}`) : [t.noIssues]), "");
+  const notices = flagged(report.basic.entries);
+  if (notices.length) out.push(`## ${t.noticeHeading}`, "",
+    ...notices.map(({ entry, notice }) => `- ${shortRef(entry.referenceId)} ${noticeText(t, notice)}: ${flat(entry.text)}`), "");
   out.push(`## ${t.records}`, "");
   for (const e of report.basic.entries) {
     out.push(`- **${shortRef(e.referenceId)}** [${t.statuses[e.status] ?? e.status}${differences(t, e)}${e.boundaryUnverified ? ` · ${t.provisional}` : ""}] ${flat(e.text)}`);
+    for (const n of e.notices ?? []) out.push(`  - ${noticeText(t, n)}`);
     const best = [...e.candidates].sort((a: Obj, b: Obj) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status))[0];
     if (best) out.push(`  - ${t.record}: ${flat(best.title)}${best.year ? ` (${best.year})` : ""}${best.doi ? ` · doi:${best.doi}` : ""} · ${best.provider}`);
   }
   out.push("", `## ${t.limits}`, "", ...[...m.limits, ...report.basic.limits].map((l: string) => `- ${sentence(t, l)}`), "");
+  if (notices.some(({ notice }) => notice.sources.includes("retraction-watch"))) out.push(t.credit, "");
   return out.join("\n");
 }
