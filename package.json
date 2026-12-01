@@ -1,30 +1,59 @@
 {
   "name": "articlereviewer",
   "version": "0.1.0",
-  "private": true,
-  "description": "An agent plugin (skills + MCP) for source-linked reading of scholarly articles: argument drafts, section and methodology review, and reference checks.",
+  "description": "An agent plugin (MCP server and skills) for source-linked reading of local scholarly articles: argument draft, section and methodology review, reference and citation checks.",
   "license": "MIT",
+  "author": "Junhewk Kim",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/junhewk/articlereviewer.git"
+  },
+  "homepage": "https://github.com/junhewk/articlereviewer#readme",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "agent-skills",
+    "claude-code",
+    "codex",
+    "pi",
+    "hermes",
+    "deepseek-harness",
+    "peer-review",
+    "argument-mapping",
+    "citations",
+    "hwp"
+  ],
   "type": "module",
   "packageManager": "pnpm@10.33.2",
   "engines": {
     "node": ">=22"
   },
+  "bin": {
+    "articlereviewer": "server/articlereviewer.mjs"
+  },
+  "files": [
+    "server/",
+    "plugins/articlereviewer/skills/",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test --test-concurrency=4 \"src/**/*.test.ts\"",
-    "build": "node --import tsx scripts/build.mts"
-  },
-  "dependencies": {
-    "cfb": "1.2.2",
-    "fast-xml-parser": "5.11.2",
-    "fflate": "0.8.3",
-    "pdfjs-dist": "6.4.299"
+    "build": "node --import tsx scripts/build.mts",
+    "prepack": "node --import tsx scripts/build.mts",
+    "version:set": "node --import tsx scripts/version.mts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",
+    "cfb": "1.2.2",
     "esbuild": "0.28.2",
+    "fast-xml-parser": "5.11.2",
+    "fflate": "0.8.3",
+    "pdfjs-dist": "6.4.299",
     "tsx": "4.23.15",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
   },
   "pnpm": {
     "ignoredOptionalDependencies": [

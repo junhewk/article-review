@@ -41,3 +41,6 @@ this skill keeps that reading out of the main conversation.
 Drafts live in `<work_dir>/argument/draft-N/`; a new `draft_start` makes another.
 
 The source text goes to the model running this agent.
+
+Tool names here are the articlereviewer MCP server's. Some agents show them with a prefix, such as
+`mcp__articlereviewer__open_source`.

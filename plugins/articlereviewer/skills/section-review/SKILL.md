@@ -38,3 +38,6 @@ empty unit is a valid result and does not show the prose is free of problems. `s
 the full record.
 
 The source text goes to the model running this agent.
+
+Tool names here are the articlereviewer MCP server's. Some agents show them with a prefix, such as
+`mcp__articlereviewer__open_source`.

@@ -2,9 +2,12 @@
   "mcpServers": {
     "articlereviewer": {
       "type": "stdio",
-      "command": "node",
-      "args": ["./server/articlereviewer-mcp.mjs"],
-      "cwd": ".",
+      "command": "npx",
+      "args": [
+        "-y",
+        "articlereviewer@0.1.0",
+        "mcp"
+      ],
       "tool_timeout_sec": 120
     }
   }

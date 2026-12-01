@@ -37,3 +37,6 @@ target, method evidence and counterevidence, and labels (`support`, `authorAnswe
 reading", not "not done". A not-applicable or not-assessable unit is a valid result.
 
 The source text goes to the model running this agent.
+
+Tool names here are the articlereviewer MCP server's. Some agents show them with a prefix, such as
+`mcp__articlereviewer__open_source`.

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "articlereviewer",
+  "description": "Source-linked reading of local scholarly articles: argument draft, section and methodology review, reference and citation checks.",
+  "owner": {
+    "name": "Junhewk Kim"
+  },
+  "plugins": [
+    {
+      "name": "articlereviewer",
+      "description": "Read a local article against its own text: an argument draft with a diagram, section and methodology review, and reference and citation checks, each tied to exact source passages.",
+      "author": {
+        "name": "Junhewk Kim"
+      },
+      "source": "./plugins/articlereviewer",
+      "category": "research"
+    }
+  ]
+}

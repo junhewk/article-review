@@ -1,6 +1,6 @@
 /**
  * The plugin's MCP server over stdio (newline-delimited JSON-RPC), bundled with the kernels into
- * server/articlereviewer-mcp.mjs by scripts/build.mts. pdf.js's data files and the review skills'
+ * server/articlereviewer.mjs (the articlereviewer command's `mcp`) by scripts/build.mts. pdf.js's data files and the review skills'
  * texts ship beside the bundle. No model is called; the only network use is the reference checks' fixed
  * scholarly APIs (network.ts).
  */
@@ -52,7 +52,8 @@ export async function handle(server: Server, request: Message): Promise<object |
   return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } };
 }
 
-function main() {
+/** Serve MCP on stdin/stdout until stdin closes. */
+export function serve(): Promise<void> {
   useBundledData(path.dirname(fileURLToPath(import.meta.url)));
   restrictNetwork();
   const server = new Server();
@@ -71,6 +72,5 @@ function main() {
       if (response) process.stdout.write(JSON.stringify(response) + "\n");
     }).catch(error => { process.stderr.write(`${SERVER_NAME}: ${error instanceof Error ? error.stack : String(error)}\n`); });
   });
+  return new Promise(resolve => lines.on("close", () => { pending.finally(() => resolve()); }));
 }
-
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) main();

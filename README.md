@@ -17,13 +17,26 @@ Sources: PDF, DOCX, XLSX, Markdown, text, DOC, HWP and HWPX.
 
 ## Install
 
-Needs Node 22.
+Needs Node 22 or later (the server runs with `npx`). Nothing to build.
 
-```sh
-corepack pnpm install
-corepack pnpm build          # writes server/: the bundled MCP server, pdf.js data, skill texts, licences
-claude --plugin-dir .        # Claude Code; Codex reads .codex-plugin/
-```
+| Agent | Install |
+| --- | --- |
+| Claude Code | `/plugin marketplace add junhewk/articlereviewer`, then `/plugin install articlereviewer@articlereviewer` |
+| Codex | `codex plugin marketplace add junhewk/articlereviewer`, then `codex plugin add articlereviewer@articlereviewer` |
+| pi | `npx -y articlereviewer connect pi` |
+| Hermes | `npx -y articlereviewer connect hermes` |
+| DeepSeek Harness | `npx -y articlereviewer connect dsh` |
+| Any other MCP client | server command `npx -y articlereviewer@0.1.0 mcp`; skills in `plugins/articlereviewer/skills/` |
+
+The `connect` command is for agents that do not read Claude Code or Codex plugins.
+
+- **What it changes:** it adds the MCP server to the agent's own config (`~/.pi/agent/mcp.json`,
+  `~/.hermes/config.yaml`, `~/.dsh/cordis.patch.yml`) and copies the skills as
+  `articlereviewer-*`. Only articlereviewer's own entries are touched; comments and other servers
+  are kept.
+- **Backups:** the previous config is saved under `~/.articlereviewer/backups/`.
+- **Previewing and undoing:** `--dry-run` shows the changes without making them, and
+  `npx -y articlereviewer remove <agent>` undoes them.
 
 Then ask, for example: "Draft the main argument of /abs/path/paper.pdf as a diagram", "Review the
 methods of this paper as a quantitative study", or "Check the references in this manuscript."
@@ -80,19 +93,28 @@ replaces the reader's judgment.
 ## Development
 
 ```sh
+corepack pnpm install
 corepack pnpm typecheck
-corepack pnpm test           # kernel and plugin tests
-corepack pnpm build
-claude plugin validate .
+corepack pnpm test           # kernel, plugin, connect and release-consistency tests
+corepack pnpm build          # server/: the articlereviewer command, pdf.js data, skill texts, licences
+node server/articlereviewer.mjs connect hermes --local   # register this checkout's build with an agent
 ```
 
-`src/core/` holds the review kernels, `src/plugin/` the MCP host, and `skills/` the agent skills.
-See [docs/design.md](docs/design.md) for where rules live and how the tests relate to the original
-Python core.
+`src/core/` holds the review kernels and `src/plugin/` the MCP host and the `articlereviewer`
+command. `plugins/articlereviewer/` is the Claude Code and Codex plugin, and its `skills/` are the
+skills every agent receives. See [docs/design.md](docs/design.md) for where rules live and how the
+tests relate to the original Python core.
+
+**Releasing:**
+
+1. `corepack pnpm version:set X.Y.Z` updates package.json and every pinned `articlereviewer@X.Y.Z`.
+2. Commit, then tag and push `vX.Y.Z`.
+3. The release workflow tests the build, publishes to npm with provenance (the `NPM_TOKEN`
+   secret) and creates the GitHub release.
 
 ## Origin and licence
 
 The kernels come from ReviewTab, a desktop reviewer-support app discontinued at 0.1.3. This
 repository drops the app's UI, locked model host, budgets and approvals. MIT licensed; see
 `LICENSE`. The built server bundles the third-party packages listed in
-`server/THIRD_PARTY_LICENSES.md` (pdf.js and cfb are Apache-2.0; the rest are MIT).
+`server/THIRD_PARTY_LICENSES.md` (pdf.js and cfb are Apache-2.0, yaml is ISC, the rest are MIT).

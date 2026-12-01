@@ -1,0 +1,20 @@
+{
+  "name": "articlereviewer",
+  "interface": {
+    "displayName": "articlereviewer"
+  },
+  "plugins": [
+    {
+      "name": "articlereviewer",
+      "source": {
+        "source": "local",
+        "path": "./plugins/articlereviewer"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Research"
+    }
+  ]
+}

@@ -33,3 +33,6 @@ The articlereviewer tools parse the source's bibliography and check it in two la
 - Parsing may miss or merge entries; `boundaryUnverified` entries are provisional paragraphs.
 
 Lookups send bibliography text or DOIs to Crossref or OpenAlex.
+
+Tool names here are the articlereviewer MCP server's. Some agents show them with a prefix, such as
+`mcp__articlereviewer__open_source`.

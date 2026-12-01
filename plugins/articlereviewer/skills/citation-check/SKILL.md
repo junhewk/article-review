@@ -50,3 +50,6 @@ task's contract and the packaged `reference-review` skill govern the tools.
 
 Lookups send bibliography details and identifiers to those APIs. The manuscript text goes to the
 model running this agent.
+
+Tool names here are the articlereviewer MCP server's. Some agents show them with a prefix, such as
+`mcp__articlereviewer__open_source`.

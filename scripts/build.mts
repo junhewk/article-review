@@ -1,7 +1,8 @@
 /**
  * Build the plugin's MCP server:  corepack pnpm build  (node --import tsx scripts/build.mts)
  *
- * Bundles src/plugin/mcp.ts with the kernels into one ES module, server/articlereviewer-mcp.mjs,
+ * Bundles the articlereviewer command (src/plugin/cli.ts: mcp, connect, remove) with the kernels into one
+ * ES module, server/articlereviewer.mjs,
  * beside pdf.js's data files (character maps, standard fonts, wasm decoders), the review skills'
  * texts (resources/) and the bundled packages' licences, so the plugin runs on plain Node 22 with no
  * install step. server/ is a build output: rebuild it after a change. The scan below fails the build
@@ -13,19 +14,20 @@ import { build } from "esbuild";
 
 const repo = path.resolve(import.meta.dirname, "..");
 const out = path.join(repo, "server");
-const entry = "articlereviewer-mcp.mjs";
+const entry = "articlereviewer.mjs";
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
 const result = await build({
-  entryPoints: [path.join(repo, "src", "plugin", "mcp.ts")],
+  entryPoints: [path.join(repo, "src", "plugin", "cli.ts")],
   outfile: path.join(out, entry),
   bundle: true, platform: "node", format: "esm", target: "node22", legalComments: "eof", metafile: true,
   // pdf.js reaches for an optional native canvas only when rendering; text extraction never loads it.
   external: ["@napi-rs/canvas", "canvas"],
-  banner: { js: "import { createRequire as __articlereviewerRequire } from \"node:module\"; const require = __articlereviewerRequire(import.meta.url);" },
+  banner: { js: "#!/usr/bin/env node\nimport { createRequire as __articlereviewerRequire } from \"node:module\"; const require = __articlereviewerRequire(import.meta.url);" },
 });
 
+fs.chmodSync(path.join(out, entry), 0o755);
 const modules = path.join(repo, "node_modules");
 const pdfjs = path.dirname(path.join(modules, "pdfjs-dist", "package.json"));
 for (const dir of ["cmaps", "standard_fonts", "wasm"]) fs.cpSync(path.join(pdfjs, dir), path.join(out, "pdfjs-dist", dir), { recursive: true });
@@ -50,7 +52,7 @@ for (const name of packages) {
   licences.push(`## ${name} ${meta.version} (${meta.license})\n\n${licence ? fs.readFileSync(path.join(root, licence), "utf8").trim() : "(no licence file in the package)"}\n`);
 }
 fs.writeFileSync(path.join(out, "THIRD_PARTY_LICENSES.md"),
-  "# Bundled third-party packages\n\nserver/articlereviewer-mcp.mjs and server/pdfjs-dist/ include the following packages.\n\n" + licences.join("\n"));
+  "# Bundled third-party packages\n\nserver/articlereviewer.mjs and server/pdfjs-dist/ include the following packages.\n\n" + licences.join("\n"));
 
 const forbidden: Array<[string, RegExp]> = [
   ["private-network address", /\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b/],

@@ -13,9 +13,14 @@ does not import from, point at, or change that repository or `../hermes-review`.
 - `src/core/`: review kernels and readers. Rules live here; the plugin host calls them and never
   re-implements one.
 - `src/document-plugins/`: the DOC, HWP and HWPX readers.
-- `src/plugin/`: the MCP server and one module per review. `skills/` holds the agent skills;
+- `src/plugin/`: the MCP server, one module per review, and the `articlereviewer` command
+  (`mcp`, `connect`, `remove`).
+- `plugins/articlereviewer/`: the Claude Code and Codex plugin (it launches
+  `npx -y articlereviewer@<version> mcp`); its `skills/` go to every agent.
   `src/core/resources/skills/` holds the skills packaged into contracts.
-- `server/`: build output of `corepack pnpm build`; git-ignored.
+- `server/`: build output of `corepack pnpm build`, published in the npm package; git-ignored.
+- One version is pinned in package.json, both plugin manifests and the npx args. Change it only
+  with `corepack pnpm version:set X.Y.Z`; `src/plugin/release.test.ts` checks they agree.
 
 ## What the code does and does not do
 
@@ -53,5 +58,7 @@ does not import from, point at, or change that repository or `../hermes-review`.
 
 - Use `set -o pipefail` in pipelines. Stop processes by PID only, never a broad `pkill -f`.
 - Git: commit when a step is done; pushing, publishing and tagging are the owner's.
+- `connect` edits other agents' config files: keep it to our own entries, back up first, and test
+  it with temporary homes (HOME, PI_CODING_AGENT_DIR, HERMES_HOME, DSH_HOME), never the real ones.
 - Checks: `corepack pnpm typecheck`; `corepack pnpm test`; `corepack pnpm build`;
-  `claude plugin validate .`.
+  `claude plugin validate plugins/articlereviewer`.

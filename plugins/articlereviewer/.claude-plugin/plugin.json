@@ -1,0 +1,21 @@
+{
+  "name": "articlereviewer",
+  "version": "0.1.0",
+  "description": "Source-linked reading of local scholarly articles: a main-argument draft with a diagram, section and methodology review, and reference and citation checks, each tied to exact source passages.",
+  "author": {
+    "name": "Junhewk Kim"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/junhewk/articlereviewer",
+  "mcpServers": {
+    "articlereviewer": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "articlereviewer@0.1.0",
+        "mcp"
+      ]
+    }
+  }
+}

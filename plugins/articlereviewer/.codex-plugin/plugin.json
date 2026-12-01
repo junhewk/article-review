@@ -1,7 +1,7 @@
 {
   "name": "articlereviewer",
   "version": "0.1.0",
-  "description": "Source-linked reading of local scholarly articles: a main-argument draft with a diagram, section and methodology review, and reference checks, each tied to exact source passages.",
+  "description": "Source-linked reading of local scholarly articles: a main-argument draft with a diagram, section and methodology review, and reference and citation checks, each tied to exact source passages.",
   "author": {
     "name": "Junhewk Kim"
   },
@@ -13,7 +13,14 @@
     "longDescription": "Opens a local PDF, DOCX, XLSX, Markdown, text, DOC, HWP or HWPX file and gives the agent bounded, source-linked tools: a draft of the main argument with a diagram, unit-by-unit section and methodology review, and reference checks. Every quotation is resolved from passages the tools delivered. Results are drafts and proposals; nothing certifies or corrects the article.",
     "developerName": "Junhewk Kim",
     "category": "Research",
-    "capabilities": ["argument reconstruction", "section review", "methodology review", "reference checks", "HWP/HWPX/DOC reading"],
+    "capabilities": [
+      "argument reconstruction",
+      "section review",
+      "methodology review",
+      "reference checks",
+      "citation checks",
+      "HWP/HWPX/DOC reading"
+    ],
     "defaultPrompt": [
       "Draft the main argument of this paper as a diagram I can check against the source."
     ]

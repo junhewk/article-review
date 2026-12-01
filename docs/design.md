@@ -57,3 +57,25 @@ recorded answers (`test/oracle/*.json.gz`, through `src/core/oracle.ts`):
 
 Plugin tests (`src/plugin/*.test.ts`) drive the server with synthetic sources, including DOC, HWP
 and HWPX fixtures, and stubbed scholarly replies. No test reaches the network.
+
+## Distribution
+
+One npm package, `articlereviewer`, carries everything needed at run time:
+
+- the bundled command `server/articlereviewer.mjs`;
+- pdf.js data;
+- the skill texts;
+- third-party licences.
+
+It has no dependencies. It is built in CI and never committed. Each agent reaches it this way:
+
+- **Claude Code and Codex** install `plugins/articlereviewer/` from the repository's marketplaces
+  (`.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`). The plugin launches
+  `npx -y articlereviewer@<pinned version> mcp`.
+- **pi, Hermes and DeepSeek Harness** get the same command written into their own config by
+  `articlereviewer connect`, and the skills copied as `articlereviewer-*` folders carrying a
+  marker file.
+- **Any other MCP client** runs the same command.
+
+The pinned version means an installed plugin never changes code underneath the user. Updating is a
+new release.

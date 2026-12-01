@@ -5,9 +5,10 @@ import { ArgumentModule } from "./argument.ts";
 import { ReferencesModule } from "./references.ts";
 import { PassageModule } from "./passages.ts";
 import { CitationsModule } from "./citations.ts";
+import { packageVersion } from "./package.ts";
 
 export const SERVER_NAME = "articlereviewer";
-export const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = packageVersion();
 
 export class Server {
   readonly workspace: Workspace;
