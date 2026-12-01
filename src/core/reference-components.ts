@@ -40,8 +40,8 @@ export const CONTEXT_INSTRUCTION = "Freeze the seven manuscript dimensions befor
   + "For source_verification, a non-unresolved verdict needs read source evidence and resolution; interpretation=null "
   + "and manuscriptEvidence=[]. Other components also use interpretation=null, manuscriptEvidence=[], resolution=null. "
   + "Submit all three fields on every component. Previews, index or preparation reads grant no current context credit. "
-  + "Do not invent an interpretation, rewrite the manuscript, promote a genuine partial, or add another review pass, "
-  + "fresh retry or budget. Disambiguation and entailment remain model judgments, not certified meaning.";
+  + "Do not invent an interpretation, rewrite the manuscript, promote a genuine partial, or add another review pass. "
+  + "Disambiguation and entailment remain model judgments, not certified meaning.";
 export const SOURCE_INSTRUCTION = "Before reading sources, classify an uncertain dimension's uncertaintyBasis as "
   + "manuscript_ambiguity (the manuscript meaning is unclear) or source_verification (the manuscript claim is clear, "
   + "but source wording/support remains to be checked). Use null for present/not_stated. Do not mark a clear claim "

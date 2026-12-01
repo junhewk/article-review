@@ -12,7 +12,7 @@ not reading credit. A link still needs a model-authored exact claim and referenc
 are created automatically. The check is block/reference submission coverage, not sentence-level
 completeness, correct attribution or source support. Unrecognized/ambiguous markers and notes
 may need manual indexing; a full batch remains partial, not an all-citations certificate.
-Correct rejected inputs within the same allowance; no extra review, retry or funding is granted.`;
+Correct a rejected input and submit it again; this implies no extra review.`;
 
 export function validateIndexSubmission(job: Obj, artifact?: Obj): void {
   if (job.indexSubmissionPolicy !== undefined && job.indexSubmissionPolicy !== INDEX_SUBMISSION)

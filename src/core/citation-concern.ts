@@ -15,8 +15,8 @@ export const EXCLUSIVE_INSTRUCTION = "Choose exactly one concern object: {kind: 
   + "The text belongs only to the chosen kind. Do not submit separate question/noQuestionReason fields. "
   + "Use questionBasis for the question's problematic source-grounded components, or [] for no_question. "
   + "No question is required for supported, unresolved or non-problematic partial comparisons. "
-  + "The core copies your chosen text, never generates a question or changes your decision. Meaning holds still apply. "
-  + "No new assessor, inference, correction allowance, funding or adoption.";
+  + "The core copies your chosen text, never generates a question or changes your decision. A question resting on a "
+  + "model-resolved manuscript meaning carries that label. No new assessor, inference or adoption.";
 export const CONCERN_INSTRUCTION = "A definite, consequential citation error is a concern too, not 'no doubt' merely because it is certain. "
   + "For a concrete concern, save a specific citation-use question. If the host derives contradicted and question=null, "
   + "you must explicitly explain in noQuestionReason why that difference is not a substantive concern in this use. "
@@ -35,8 +35,7 @@ export function decodeConcern(params: Record<string, any>): Record<string, any> 
 
 export function concernDisposition(record: Record<string, any>, policy = CONCERN_POLICY): Record<string, any> {
   if (![CONCERN_POLICY, EXCLUSIVE_POLICY].includes(policy)) throw new ReviewError("Unknown citation concern policy");
-  const held = record.meaningPolicy === "claim-meaning-reviewer-1" && record.meaningReview?.questionHeld;
-  const q = held ? record.proposedQuestion : record.question, reason = record.noQuestionReason;
+  const q = record.question, reason = record.noQuestionReason;
   if (policy === EXCLUSIVE_POLICY) {
     checkValue(record.concernInput, CHOICE_SCHEMA);
     const c = record.concernInput;
@@ -58,5 +57,5 @@ export function concernDisposition(record: Record<string, any>, policy = CONCERN
   if (record.verdict === "contradicted" && q === null && (typeof reason !== "string" || !reason.trim()))
     feedback("Contradicted evidence with question=null needs an explicit concern decision: supply a specific question or noQuestionReason");
   return { ...record, concernPolicy: policy,
-    concernDisposition: held ? "meaning_confirmation_required" : q !== null ? "question" : record.verdict === "contradicted" ? "no_concern_declared" : "no_question" };
+    concernDisposition: q !== null ? "question" : record.verdict === "contradicted" ? "no_concern_declared" : "no_question" };
 }

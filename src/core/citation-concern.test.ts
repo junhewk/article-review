@@ -40,9 +40,10 @@ test("exclusive input cannot represent the captured question plus noQuestionReas
   const record = { ...decodeConcern({ concern }), verdict: "contradicted" };
   assert.throws(() => concernDisposition({ ...record, question: "Changed by host" }, EXCLUSIVE_POLICY), /choice changed/);
   assert.throws(() => concernDisposition({ ...record, noQuestionReason: "Silently dropped?" }, EXCLUSIVE_POLICY), /choice changed/);
-  const held = { ...record, question: null, proposedQuestion: concern.text, meaningPolicy: "claim-meaning-reviewer-1", meaningReview: { questionHeld: true } };
-  assert.equal(concernDisposition(held, EXCLUSIVE_POLICY).concernDisposition, "meaning_confirmation_required");
-  assert.equal(concernDisposition(held, EXCLUSIVE_POLICY).question, null);
+  // A question resting on a model-resolved meaning is kept as a question; the meaning label travels with it.
+  const labelled = { ...record, meaningPolicy: "claim-meaning-reviewer-1", meaningReview: { status: "model_resolved" } };
+  assert.equal(concernDisposition(labelled, EXCLUSIVE_POLICY).concernDisposition, "question");
+  assert.equal(concernDisposition(labelled, EXCLUSIVE_POLICY).question, concern.text);
 });
 
 test("no-concern comparisons remain valid without a quota or generated question", () => {

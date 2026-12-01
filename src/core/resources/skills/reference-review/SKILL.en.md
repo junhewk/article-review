@@ -75,15 +75,13 @@ Distinguish reading a raw response from reading the registered body. Content fou
 response must be found and read again in the registered blocks. If it is not in the registered body,
 state that limitation and never present a raw-response passage as body evidence. Never replace the
 source with tag removal, summary or translation. A bibliographic record cannot be evidence for a
-body result. Semantic judgements are provisional; adoption, revision and rejection stay with the
-reviewer.
+body result. Semantic judgements are provisional; the person using them decides what to do with
+them.
 
 ## Execution boundary
 
-Investigate only within the scope the tools expose and the approved budget. Use no arbitrary URL,
-file path, shell or external model. A stage ends only when submitted with its finish tool. Limited
-correction of input-format errors and the follow-up request for an unsubmitted response happen only
-within the same session and approved budget. Never restart a failed, finished task, and never
-create questions to fill a limit. Record the materials actually read and the range not yet checked.
+Investigate only within the scope the tools expose. Use no arbitrary URL, file path, shell or
+external model. A stage ends only when submitted with its finish tool. A rejected input can be
+corrected and submitted again. Never create questions to fill a quota. Record the materials actually read and the range not yet checked.
 Source, citation and calculation checks help trace a judgement but guarantee neither semantic
 accuracy nor a completed verification of the whole bibliography.

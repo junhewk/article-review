@@ -43,7 +43,7 @@ test("assess: the task in ko and en, freezing components, reading and saving", a
       ["a legacy not_stated quote", { dimensions: componentPlan(task.packet.claim.claim.quote).dimensions.map((d: Obj) => d.kind === "other" ? { ...d, quote: "x" } : d) }, "A not_stated dimension must have an empty quote"],
     ] as [string, unknown, string][]) await run.fails("agent_tool", tool("register_reference_components", params), error, label);
     const frozen = await agent.ok(task, "register_reference_components", selectedPlan(task, language === "en" ? { quantity: { status: "uncertain", selectionId: task.packet.componentAccounting.claimSelections[0].selectionId } } : {}));
-    assert.equal(frozen.result.adopted, false);
+    assert.equal("adopted" in frozen.result, false);
     await agent.rejects(task, "register_reference_components", selectedPlan(task), "Claim component plan is immutable");
     const unplanned = fresh(task.artifact);
     unplanned.componentPlan = null;
@@ -92,7 +92,7 @@ test("assess: the task in ko and en, freezing components, reading and saving", a
       assert.ok(saved.done);
     } else {
       const saved = await agent.ok(task, "save_reference_assessment", params);
-      assert.deepEqual(saved.result, { saved: "assessment-1", adopted: false });
+      assert.deepEqual(saved.result, { saved: "assessment-1" });
     }
     await agent.rejects(task, "read_reference", { sourceId: source.id, ids: ["abstract"] }, "Phase already submitted");
     await agent.m("agent_passages", { job_id: "j1", link_id: "l1" }, "receipts after the assessment");

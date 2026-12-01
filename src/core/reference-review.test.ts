@@ -8,7 +8,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { oracleRaw, python } from "./oracle.ts";
+import { oracleRaw, python, repo } from "./oracle.ts";
+import { createHash } from "node:crypto";
 import { CorrectableToolInput, ReviewError } from "./errors.ts";
 import { dumps } from "./compat/json.ts";
 import * as review from "./reference-review.ts";
@@ -506,9 +507,14 @@ test("evidence selections and source navigation match Python", async () => {
   await call("reference_navigation", "navigate", { source: { id: "e", blocks: [] }, name: "search_reference_page", params: { query: "x", after: 0 } },
     () => navigation.navigate({ id: "e", blocks: [] }, "search_reference_page", { query: "x", after: 0 }), "navigate empty");
 
-  for (const language of ["ko", "en", "fr"]) await call("reference_skill", "reference_skill", { language }, () => referenceSkill(language), `skill ${language}`);
-  await call("reference_skill", "reference_skill", {}, () => referenceSkill(), "skill default");
   run.check();
+  // The packaged skill text is this repository's own now; it is read from the file as shipped.
+  for (const [language, file] of [["ko", "SKILL.md"], ["en", "SKILL.en.md"], ["fr", "SKILL.md"], [undefined, "SKILL.md"]] as const) {
+    const skill = referenceSkill(language as any), bytes = fs.readFileSync(path.join(repo, "src/core/resources/skills/reference-review", file));
+    assert.equal(skill.content, bytes.toString("utf8"));
+    assert.equal(skill.sha256, createHash("sha256").update(bytes).digest("hex"));
+    assert.equal(skill.filePath, `/articlereviewer/skills/reference-review/${file}`);
+  }
 });
 
 test("the methods table names Python's sidecar methods and their parameters, in order", () => {

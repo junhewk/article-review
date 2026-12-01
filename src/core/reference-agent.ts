@@ -67,8 +67,8 @@ export const OBJECTIVES: Record<string, string> = {
     + "확보 단계로 돌아간다. 읽지 않은 수치·버전·결과를 기억으로 채우지 않는다.",
 };
 const BINDINGS_RULE = "Only a reviewer confirms citation links, identities and adopts/rejects assessments.";
-const AGENT_RULE = "Citation links and machine bindings are proposals, not reviewer confirmation. Only reviewers "
-  + "adopt or reject. Prepare sources before assessment. An unmatched reference remains "
+const AGENT_RULE = "Citation links and machine bindings are proposals, not confirmation. "
+  + "Prepare sources before assessment. An unmatched reference remains "
   + "unresolved. Do not manufacture concerns. Distinguish abstract, full text and preprint "
   + "versions.";
 /** str.replace: every occurrence. */
@@ -636,8 +636,7 @@ function agentTaskCore(document: Obj, state: Obj, jobId: unknown, stage: unknown
             + "Do not submit verdict or coverage, or duplicate an evidence catalog. "
             + "Use at most eight distinct selections per reference across components; "
             + "reuse the same issued selection across components when relevant. "
-            + "Auxiliary reads stay context, not automatically supporting evidence. "
-            + "Never adopt.",
+            + "Auxiliary reads stay context, not automatically supporting evidence.",
           parameters: obj({ ...components.assessmentSchema(job.componentUncertaintyPolicy).properties, question: { ...TEXT, type: ["string", "null"] } }),
         },
       ];
@@ -805,7 +804,7 @@ function agentToolCore(document: Obj, state: Obj, artifact: Obj, name: unknown, 
     const plan = components.freeze(document, job, link, params);
     setItem(setdefault(job, "componentPlans", {}), item(link, "id"), plan);
     artifact.componentPlan = fresh(plan);
-    result = { componentPlan: plan, adopted: false };
+    result = { componentPlan: plan };
   } else if (name === "read_citation_context") {
     result = manuscriptContext.read(artifact, params.ids);
     const passages = setdefault(job, "manuscriptPassages", []);
@@ -1043,7 +1042,7 @@ function agentToolCore(document: Obj, state: Obj, artifact: Obj, name: unknown, 
     };
     append(job.assessments, record);
     artifact.done = true;
-    result = { saved: record.id, adopted: false };
+    result = { saved: record.id };
     if (record.meaningPolicy === meaning.POLICY) result.meaningReview = fresh(record.meaningReview);
   }
   if (artifact.stage === "index") result.indexBatch = indexBatch(job);
@@ -1149,7 +1148,7 @@ function verificationView(document: Obj, state: Obj, job: Obj, link: Obj, passag
   };
 }
 
-/** A reviewer note is not a model verdict or an adoption; retain every version. */
+/** A note is not a model verdict; retain every version. */
 export function agentNote(document: Obj, state: Obj, jobId: unknown, linkId: unknown, text: unknown): Obj {
   valid(document, state);
   const job = jobOf(state, jobId);
