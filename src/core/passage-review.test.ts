@@ -113,7 +113,7 @@ test("the contract and the packaged skill match the Python core's, ko and en", (
     const bytes = fs.readFileSync(path.join(repo, "src/core/resources/skills/passage-review", file));
     assert.equal(skill.content, bytes.toString("utf8"));
     assert.equal(skill.sha256, createHash("sha256").update(bytes).digest("hex"));
-    assert.equal(skill.filePath, `/reviewtab/skills/passage-review/${file}`);
+    assert.equal(skill.filePath, `/articlereviewer/skills/passage-review/${file}`);
     assert.equal(skill.name, "passage-review");
   }
   // A caller cannot change the module's schemas through a reply.

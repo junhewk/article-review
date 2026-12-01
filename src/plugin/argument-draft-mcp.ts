@@ -2,13 +2,13 @@
  * The argument-draft plugin's MCP server over stdio (newline-delimited JSON-RPC). It is bundled with
  * the core into plugins/argument-draft/server/ by scripts/plugin/build-argument-draft.mts.
  *
- * pdf.js's data files ship beside the bundle; they are registered through the core's embedded-file
- * hook (src/embedded.ts) so the PDF reader finds them by name. The process refuses network access.
+ * pdf.js's data files ship beside the bundle; the PDF reader is pointed at them (setPdfjsDataRoot). The process refuses network access.
  */
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import { setPdfjsDataRoot } from "../core/pdf.ts";
 import { ArgumentDraftHost, DraftToolError } from "./argument-draft-host.ts";
 
 const VERSION = "0.1.0";
@@ -16,17 +16,12 @@ const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS = "Provisional, source-linked argument drafts for a human reviewer. Use the argument-draft skill: "
   + "start_draft, read the whole source, submit once. The draft is unreviewed; no tool certifies or corrects its logic.";
 
-export function registerBundledPdfAssets(dir: string): number {
+/** A bundle ships pdf.js's data folders under pdfjs-dist/ beside it; returns whether they were found. */
+export function registerBundledPdfAssets(dir: string): boolean {
   const root = path.join(dir, "pdfjs-dist");
-  if (!fs.existsSync(root)) return 0;
-  const registry: Record<string, string> = {};
-  for (const sub of ["cmaps", "standard_fonts", "wasm"]) {
-    const folder = path.join(root, sub);
-    if (!fs.existsSync(folder)) continue;
-    for (const name of fs.readdirSync(folder)) registry[`pdfjs-dist/${sub}/${name}`] = path.join(folder, name);
-  }
-  (globalThis as { __REVIEWTAB_EMBEDDED__?: Record<string, string> }).__REVIEWTAB_EMBEDDED__ = registry;
-  return Object.keys(registry).length;
+  if (!fs.existsSync(path.join(root, "cmaps"))) return false;
+  setPdfjsDataRoot(root);
+  return true;
 }
 
 type Message = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };

@@ -107,6 +107,15 @@ function batch(cases: object[]): Batch {
   return { store, file, got, places, keys };
 }
 
+/**
+ * Deliberate differences from the recorded answers, applied to each answer's JSON text before a test
+ * compares with it. Each entry names one change this repository made on purpose; nothing else differs.
+ */
+const MIGRATIONS: Array<[string, (text: string) => string]> = [
+  ["skill texts go by /articlereviewer/ instead of /reviewtab/", text => text.replaceAll("/reviewtab/", "/articlereviewer/")],
+];
+const migrate = (text: string) => MIGRATIONS.reduce((t, [, change]) => change(t), text);
+
 function replay(cases: object[]): unknown[] {
   const b = batch(cases);
   const entries = b.keys.map((key, i) => {
@@ -121,7 +130,7 @@ function replay(cases: object[]): unknown[] {
     for (const f of e.removed ?? []) fs.rmSync(decode(f, b.places[i]), { force: true });
   });
   // A fresh copy, with this run's paths: a test may change what it was given.
-  return entries.map((e, i) => e.answer === undefined ? e.answer : JSON.parse(decode(JSON.stringify(e.answer), b.places[i]),
+  return entries.map((e, i) => e.answer === undefined ? e.answer : JSON.parse(migrate(decode(JSON.stringify(e.answer), b.places[i])),
     (key, value) => process.platform === "win32" && typeof value === "string"
       ? value.replace(/\b[A-Za-z]:\/[^\s"'<>]+/g, p => key === "json" ? JSON.stringify(path.normalize(p)).slice(1, -1) : path.normalize(p)) : value));
 }

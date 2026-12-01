@@ -6,14 +6,13 @@
  * leaves it in LTFigures that parse_pdf does not read; images are counted at every depth.
  *
  * pdf.js reads only the file's bytes: character maps, standard fonts and its decoders come from
- * the installed package, or from a single-executable build's embedded copy (never a URL); fonts
+ * the installed package, or from a folder a bundle sets with setPdfjsDataRoot (never a URL); fonts
  * are not handed to a renderer, and no worker script is fetched: the worker's module is imported
  * here and handed to pdf.js's in-process ("fake") worker. Differences from pdfminer that remain are recorded in docs/typescript-port.md.
  */
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { embedded } from "../embedded.ts";
 import { ReviewError } from "./errors.ts";
 import { cpLength } from "./compat/text.ts";
 import { descriptorDescents } from "./pdf-fonts.ts";
@@ -67,10 +66,12 @@ function pdfjsLib() {
 }
 
 let packageRoot: string | undefined;
-/** One of pdfjs-dist's data files (a character map, a standard font, a decoder): embedded, or the installed package's. */
+let dataRoot: string | null = null;
+/** A bundle that ships pdf.js's cmaps/, standard_fonts/ and wasm/ folders names their parent here. */
+export function setPdfjsDataRoot(root: string | null): void { dataRoot = root; }
+/** One of pdfjs-dist's data files (a character map, a standard font, a decoder): the bundle's copy, or the installed package's. */
 export function pdfjsAsset(dir: string, filename: string): Uint8Array {
-  const inside = embedded(`pdfjs-dist/${dir}/${filename}`);
-  if (inside) return new Uint8Array(fs.readFileSync(inside));
+  if (dataRoot) return new Uint8Array(fs.readFileSync(path.join(dataRoot, dir, filename)));
   packageRoot ??= path.dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
   return new Uint8Array(fs.readFileSync(path.join(packageRoot, dir, filename)));
 }
