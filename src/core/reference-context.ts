@@ -5,6 +5,7 @@ import { blocks } from "./schema.ts";
 import { partitionSegments } from "./references.ts";
 import { cpLength } from "./compat/text.ts";
 import { POLICY as MEANING_POLICY } from "./citation-meaning.ts";
+import { structureOf } from "./document-structure.ts";
 
 type Obj = Record<string, any>;
 export const VERSION = "citation-manuscript-context-1";
@@ -18,7 +19,7 @@ const SOURCE_ID = "citation-manuscript-context";
 export function freeze(document: Obj, link: Obj): Obj {
   const rows = blocks(document), anchor = rows.findIndex(b => b.id === link.claim.blockId);
   if (anchor < 0 || !rows[anchor].text.includes(link.claim.quote)) throw new ReviewError("Citation manuscript anchor changed");
-  const [body] = partitionSegments(document.segments);
+  const [body] = partitionSegments(document.segments, structureOf(document));
   const eligible = (b: Obj) => body.some(p => p.locator === b.locator && p.text === b.text);
   const candidates = eligible(rows[anchor]) ? [anchor] : [];
   for (const direction of candidates.length ? [-1, 1] : []) for (let distance = 1; distance <= 2; distance++) {

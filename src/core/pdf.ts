@@ -17,7 +17,7 @@ import { ReviewError } from "./errors.ts";
 import { cpLength } from "./compat/text.ts";
 import { descriptorDescents } from "./pdf-fonts.ts";
 import { pageBoxes, type Char, type PageBox, type Rect } from "./pdf-layout.ts";
-import { structurePages } from "./pdf-structure.ts";
+import { pdfBlocks } from "./pdf-pages.ts";
 import { clean, segment, type ParsedDocument, type Segment } from "./parsers.ts";
 
 type Matrix = [number, number, number, number, number, number];
@@ -210,7 +210,10 @@ export async function readPdf(file: string, onPage: (page: PdfPage, n: number) =
   }
 }
 
-/** parse_pdf: one block per text box, "page:N/block:M", run through the structure pass, with the same warnings. */
+/**
+ * parse_pdf: one block per text box, "page:N/block:M", run through the structure pass, with the
+ * same warnings; page furniture and notes are found first (pdf-pages.ts), notes as "page:N/note:L".
+ */
 export async function parsePdf(file: string): Promise<ParsedDocument> {
   const segments: Segment[] = [], warnings: string[] = [], pages: PageBox[][] = [];
   try {
@@ -223,8 +226,8 @@ export async function parsePdf(file: string): Promise<ParsedDocument> {
   } catch (e) {
     throw new ReviewError(`cannot parse PDF ${path.basename(file)}: ${(e as Error)?.message ?? String(e)}`);
   }
-  const pageLengths = structurePages(pages).map((blocks, i) => {
-    blocks.forEach((b, j) => segments.push(segment(segments.length + 1, `page:${i + 1}/block:${j + 1}`, b.text, b.kind)));
+  const pageLengths = pdfBlocks(pages).map(blocks => {
+    blocks.forEach(b => segments.push(segment(segments.length + 1, b.locator, b.text, b.kind)));
     return blocks.reduce((sum, b) => sum + cpLength(b.text), 0);
   });
   if (!pageLengths.length) throw new ReviewError("PDF contains no pages");

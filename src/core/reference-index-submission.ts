@@ -1,6 +1,7 @@
 /** Submission coverage for native recognized citation blocks, never a semantic certificate. */
 import {ReviewError, CorrectableToolInput} from "./errors.ts";
 import {partitionSegments, citationNumbers, authorYearKeys} from "./references.ts";
+import { structureOf } from "./document-structure.ts";
 
 type Obj = Record<string, any>;
 export const INDEX_SUBMISSION = "native-citation-index-submission-1";
@@ -25,7 +26,7 @@ export function validateIndexSubmission(job: Obj, artifact?: Obj): void {
  * The same marker repeated in a block is one navigation pair, not one semantic claim.
  */
 export function recognizedCitationPairs(document: Obj, entries: Obj[]): {blockId:string;referenceId:string}[] {
-  const [body] = partitionSegments(document.segments);
+  const [body] = partitionSegments(document.segments, structureOf(document));
   const byLocator = new Map<string,string[]>();
   for (const p of body) byLocator.set(p.locator,[...(byLocator.get(p.locator) ?? []),p.text]);
   const marker = (e:Obj) => e.number !== undefined ? "number:"+e.number : "key:"+e.key;

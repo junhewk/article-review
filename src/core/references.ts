@@ -9,6 +9,7 @@ import { casefold, cpCompare, cpLength, cpSlice, inRanges, isdigit, rstrip, spli
 import { DECIMAL } from "./compat/unicode.ts";
 import { pyRepr } from "./language.ts";
 import { dget, get, isDict, need, substring, truthy, wellFormed } from "./python-values.ts";
+import { detectStructure, type Structure } from "./document-structure.ts";
 
 type Obj = Record<string, any>;
 
@@ -135,12 +136,40 @@ export function repairDoiSpacing(value: string): [string, number] {
 
 type Piece = { locator: any; text: any };
 
-export function partitionSegments(segments: Obj[]): [Piece[], Piece[], string[]] {
+/**
+ * Body and bibliography text. The document structure (document-structure.ts) places a
+ * bibliography that has a label of its own, or that the agent placed, and leaves out page
+ * furniture; notes are body. Otherwise Python's search for the label inside a block applies, and
+ * only where that finds nothing does a bibliography found by its entries' form count.
+ */
+export function partitionSegments(segments: Obj[], structure: Structure = detectStructure({ segments })): [Piece[], Piece[], string[]] {
+  const roles = structure.roles;
+  const placed = (content: boolean): [Piece[], Piece[], string[]] => {
+    const body: Piece[] = [], references: Piece[] = [], warnings: string[] = [];
+    for (const [index, segment] of segments.entries()) {
+      const role = roles[index], piece = { locator: need(segment, "locator"), text: need(segment, "text") };
+      if (role.section === "excluded") continue;
+      if (role.section === "references" && !isKind(segment)) { if (role.heading === null) references.push(piece); }
+      else body.push(piece);
+    }
+    if (content) warnings.push("The bibliography was found by the form of its entries, without a heading; check where it starts.");
+    else if (roles.find(r => r.section === "references")!.sectionBasis === "agent") warnings.push("The bibliography's place was set by the agent.");
+    if (!references.length) warnings.push("The bibliography heading was detected but no reference text followed it.");
+    return [body, references, warnings];
+  };
+  if (roles.some(r => r.section === "references" && r.sectionBasis !== "content")) return placed(false);
+  const [body, references, warnings, found] = legacyPartition(segments, roles);
+  if (!found && roles.some(r => r.section === "references")) return placed(true);
+  return [body, references, warnings];
+}
+
+function legacyPartition(segments: Obj[], roles: Structure["roles"]): [Piece[], Piece[], string[], boolean] {
   const body: Piece[] = [], references: Piece[] = [], warnings: string[] = [];
   const boundary = segments.findIndex(s => !isKind(s) && STANDALONE_REFERENCE_HEADING.fullmatch(strip(str(s.text))));
   let found = false;
   for (const [index, segment] of segments.entries()) {
     const text = need(segment, "text");
+    if (roles[index]?.section === "excluded") continue;
     if (isKind(segment)) {
       // Notes are not bibliography text, even when a format places them after it.
       body.push({ locator: need(segment, "locator"), text });
@@ -168,7 +197,7 @@ export function partitionSegments(segments: Obj[]): [Piece[], Piece[], string[]]
   }
   if (!found) warnings.push("No bibliography heading was detected; reference matching is unresolved.");
   if (found && !references.length) warnings.push("The bibliography heading was detected but no reference text followed it.");
-  return [body, references, warnings];
+  return [body, references, warnings, found];
 }
 
 export function citationNumbers(text: string): Set<number> {
@@ -238,6 +267,9 @@ export function referenceEntries(referenceSegments: Piece[]): [Obj[], string, bo
 
 export function noteLabel(segment: Obj): string {
   const locator = str(need(segment, "locator")), at = locator.indexOf(":");
+  // A PDF note (pdf-pages.ts) is page:N/note:L.
+  const pdfNote = /\/note:([^/]+)$/.exec(locator);
+  if (pdfNote) return pdfNote[1];
   if (at < 0) throw new Error("IndexError: list index out of range");
   return locator.slice(at + 1);
 }
@@ -314,8 +346,8 @@ export function noteEntries(segments: Obj[]): [Obj[], Obj[]] {
 
 export const issue = (kind: string, message: string, extra: Obj = {}): Obj => ({ kind, message, ...extra });
 
-export function localReport(segments: Obj[]): Obj {
-  let [body, referenceSegments, warnings] = partitionSegments(segments);
+export function localReport(segments: Obj[], structure?: Structure): Obj {
+  let [body, referenceSegments, warnings] = partitionSegments(segments, structure);
   let [bodyText, bodyLineNumbers] = withoutDenseLineNumbers(body.map(item => str(item.text)).join("\n"));
   let [entries, style, referenceLineNumbers, preparseDoiRepairs] = referenceEntries(referenceSegments);
   let authorRepairs: number;

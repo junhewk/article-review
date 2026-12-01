@@ -25,6 +25,12 @@
  *   hyphen, the second is joined to it as lines are (Hangul with a space, as nothing marks a
  *   break inside a word there), and keeps the first one's place. A page
  *   number or running footer between them (ending in a digit, or a block of its own) stops it.
+ * - With `typefaces` (articlereviewer's reading; Python had no such rule): a box is also a heading
+ *   when nearly all of it is set in one font other than the document's commonest, a font that sets
+ *   under a fifth of the text (an italic or small-caps heading face, not a second body face), at
+ *   no less than the body's size; it must start with a capital, a digit or an uncased letter, not
+ *   be a table or figure caption, and the box after it must not start in lower case (a word set
+ *   in italics inside a sentence is a box of its own in many PDFs).
  */
 import { foldTypography } from "./typography.ts";
 import { cpLength, rstrip, strip } from "./compat/text.ts";
@@ -36,8 +42,8 @@ const HANGUL = /^[\uac00-\ud7a3\u3130-\u318f]$/u;
 const LETTER = /\p{L}/u;
 const BOLD = /bold|black|heavy|semibold|demi/i;
 const fold = foldTypography;
-const tenths = (height: number) => Math.floor(height * 10 + 0.5);
-const family = (font: string) => font.replace(/^[A-Z]{6}\+/, "");
+export const tenths = (height: number) => Math.floor(height * 10 + 0.5);
+export const family = (font: string) => font.replace(/^[A-Z]{6}\+/, "");
 
 /** A box's lines as running text. */
 export function joinLines(raw: string): string {
@@ -58,7 +64,7 @@ export function joinLines(raw: string): string {
 }
 
 /** The commonest key; a tie goes to the smaller key when `smaller`, else the larger. */
-function mode(counts: Map<number, number>, smaller: boolean): number | null {
+export function mode(counts: Map<number, number>, smaller: boolean): number | null {
   let best: number | null = null;
   for (const key of [...counts.keys()].sort((x, y) => x - y)) {
     const n = counts.get(key)!;
@@ -67,7 +73,7 @@ function mode(counts: Map<number, number>, smaller: boolean): number | null {
   return best;
 }
 
-const tally = (glyphs: PageBox["glyphs"]) => {
+export const tally = (glyphs: PageBox["glyphs"]) => {
   const counts = new Map<number, number>();
   for (const g of glyphs) { const k = tenths(g.height); counts.set(k, (counts.get(k) ?? 0) + 1); }
   return counts;
@@ -92,9 +98,11 @@ function continues(text: string): boolean {
   return chars.length > 0 && CONTINUES.test(chars[chars.length - 1]);
 }
 
+export type StructureOptions = { typefaces?: boolean };
+
 /** Each page's boxes as blocks: their text and kind (`heading` or `page_block`); empty ones dropped. */
-export function structurePages(pages: PageBox[][]): { text: string; kind: string }[][] {
-  const result = classify(pages);
+export function structurePages(pages: PageBox[][], options: StructureOptions = {}): { text: string; kind: string }[][] {
+  const result = classify(pages, options);
   for (let n = 1; n < result.length; n++) {
     let k = n - 1;
     while (k >= 0 && !result[k].length) k--;
@@ -107,7 +115,12 @@ export function structurePages(pages: PageBox[][]): { text: string; kind: string
   return result;
 }
 
-function classify(pages: PageBox[][]): { text: string; kind: string }[][] {
+const CAPTION = /^(?:table|figure|fig\.?|tab\.?|표|그림)\s*[\dIVX]/i;
+/** The first letter or digit of a text is not a lower-case letter. */
+const opensUncased = (text: string) => { const c = [...text].find(ch => /[\p{L}\p{N}]/u.test(ch)); return !!c && !/\p{Ll}/u.test(c); };
+const opensLower = (text: string) => { const c = [...text].find(ch => /[\p{L}\p{N}]/u.test(ch)); return !!c && /\p{Ll}/u.test(c); };
+
+function classify(pages: PageBox[][], options: StructureOptions): { text: string; kind: string }[][] {
   const all = pages.flat().flatMap(b => b.glyphs);
   const body = mode(tally(all), true), bodyBold = all.filter(g => BOLD.test(g.font)).length;
   const bodyMostlyPlain = bodyBold * 2 < all.length;
@@ -117,14 +130,27 @@ function classify(pages: PageBox[][]): { text: string; kind: string }[][] {
     const own = font === null ? undefined : byFont.get(font);
     return own && own.length * 20 >= all.length ? mode(tally(own), true) : body;
   };
-  return pages.map(boxes => boxes.map(box => {
-    const text = joinLines(box.text);
+  const main = commonestFont(all);
+  const texts = pages.map(boxes => boxes.map(box => joinLines(box.text)));
+  /** The text of the next non-empty box, on this page or a later one. */
+  const after = (p: number, i: number) => {
+    for (let q = p, j = i + 1; q < texts.length; q++, j = 0) for (; j < texts[q].length; j++) if (texts[q][j]) return texts[q][j];
+    return "";
+  };
+  const typeface = (box: PageBox, text: string, size: number | null, p: number, i: number) => {
+    if (!options.typefaces || body === null || size === null || size < body) return false;
+    const font = commonestFont(box.glyphs), own = font === null ? [] : box.glyphs.filter(g => family(g.font) === font);
+    return font !== null && font !== main && own.length * 10 >= box.glyphs.length * 9 && byFont.get(font)!.length * 5 < all.length
+      && opensUncased(text) && !CAPTION.test(text) && !opensLower(after(p, i));
+  };
+  return pages.map((boxes, p) => boxes.map((box, i) => {
+    const text = texts[p][i];
     const n = box.glyphs.length, bold = box.glyphs.filter(g => BOLD.test(g.font)).length;
     const size = mode(tally(box.glyphs), false);
     const base = baseline(commonestFont(box.glyphs));
     const heading = n > 0 && base !== null && size !== null && box.lines <= 2 && cpLength(text) <= 150
       && LETTER.test(text) && !/[.,;]$/.test(text)
-      && (size >= base + 10 || (bold * 10 >= n * 9 && bodyMostlyPlain));
+      && (size >= base + 10 || (bold * 10 >= n * 9 && bodyMostlyPlain) || typeface(box, text, size, p, i));
     return { text, kind: heading ? "heading" : "page_block" };
   }).filter(b => b.text));
 }

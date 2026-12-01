@@ -6,6 +6,7 @@
 import { ReviewError } from "./errors.ts";
 import { casefold, cpLength, strip } from "./compat/text.ts";
 import { get, need } from "./python-values.ts";
+import { structureOf } from "./document-structure.ts";
 
 type Obj = Record<string, any>;
 type Schema = Obj;
@@ -38,22 +39,12 @@ export function checkValue(value: unknown, schema: Schema): void {
   }
 }
 
-const ABSTRACT = ["abstract", "초록", "국문초록", "국문 초록", "요약"];
-const INTRODUCTION = ["introduction", "서론", "i. 서론", "1. 서론", "i. introduction", "1. introduction"];
-
-/** The document's blocks with their section: an abstract runs from its heading to the next native heading. */
+/**
+ * The document's blocks with their section, abstract or body, from the document structure
+ * (document-structure.ts): an abstract runs from its label to the next heading of any kind.
+ */
 export function blocks(document: Obj): Obj[] {
-  const rows: Obj[] = [];
-  let section = "body";
-  for (const block of need(document, "segments")) {
-    const text = need(block, "text");
-    const heading = strip(casefold(strip(text)), ".: ");
-    if (ABSTRACT.includes(heading)) section = "abstract";
-    // An abstract ends at the next native heading, whatever the author calls the body.
-    // Requiring the word "Introduction" classified Background/Methods and every later
-    // passage as abstract. Keep the unstyled introduction labels as well.
-    else if (block.kind === "heading" || INTRODUCTION.includes(heading)) section = "body";
-    rows.push({ id: need(block, "segment_id"), locator: need(block, "locator"), kind: need(block, "kind"), section, text });
-  }
-  return rows;
+  const roles = structureOf(document).roles;
+  return need(document, "segments").map((block: Obj, i: number) => ({ id: need(block, "segment_id"), locator: need(block, "locator"),
+    kind: need(block, "kind"), section: roles[i].section === "abstract" ? "abstract" : "body", text: need(block, "text") }));
 }

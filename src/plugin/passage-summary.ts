@@ -68,13 +68,16 @@ export function latestCandidates(state: Obj): Obj[] {
   return [...byId.values()].sort((a, b) => Number(order.get(a.unitId) ?? 0) - Number(order.get(b.unitId) ?? 0));
 }
 
+/** The titles the host gives units without a heading of their own (passage-review.ts). */
+const HOST_TITLES: Record<string, { ko: string; en: string }> = {
+  "본문": { ko: "본문", en: "Body" }, "각주": { ko: "각주", en: "Notes" }, "초록": { ko: "초록", en: "Abstract" } };
 /** A unit's heading; headings repeat across units, so the screen also gives its number. */
-const unitName = (state: Obj, unitId: string) => {
+const unitName = (state: Obj, unitId: string, language: Language) => {
   const unit = (state.units ?? []).find((u: Obj) => u.id === unitId);
-  return clip(unit?.title && !["본문", "Body"].includes(unit.title) ? unit.title : unit?.section ?? unitId, 24);
+  return clip(HOST_TITLES[unit?.title]?.[language] ?? unit?.title ?? unitId, 24);
 };
-const unitTag = (state: Obj, unitId: string, t: Labels) =>
-  `${t.unit} ${(state.units ?? []).findIndex((u: Obj) => u.id === unitId) + 1} · ${unitName(state, unitId)}`;
+const unitTag = (state: Obj, unitId: string, t: Labels, language: Language) =>
+  `${t.unit} ${(state.units ?? []).findIndex((u: Obj) => u.id === unitId) + 1} · ${unitName(state, unitId, language)}`;
 const completed = (state: Obj, unitId: string) => (state.attempts ?? []).some((a: Obj) => a.unitId === unitId && a.status === "complete");
 const kindOf = (t: Labels, value: unknown) => t.kinds[String(value)] ?? String(value);
 
@@ -93,7 +96,7 @@ function headLabels(c: Obj, review: ReviewView, t: Labels): string[] {
     : [kindOf(t, c.kind), c.support && (t.support[c.support] ?? c.support)].filter(Boolean);
 }
 const head = (c: Obj, state: Obj, review: ReviewView, t: Labels) =>
-  `${c.id}. [${unitTag(state, c.unitId, t)}] ${flat(c.title)} [${headLabels(c, review, t).join(" · ")}]`;
+  `${c.id}. [${unitTag(state, c.unitId, t, review.language)}] ${flat(c.title)} [${headLabels(c, review, t).join(" · ")}]`;
 
 export function summary(review: ReviewView, state: Obj, reportPath: string): string {
   const t = LABELS[review.language];
@@ -137,7 +140,7 @@ export function report(review: ReviewView, state: Obj, sourceName: string): stri
   (state.units ?? []).forEach((u: Obj, i: number) => {
     const attempts = (state.attempts ?? []).filter((a: Obj) => a.unitId === u.id).length;
     const ids = candidates.filter(c => c.unitId === u.id).map(c => c.id);
-    out.push(`${i + 1}. ${unitName(state, u.id)}: ${completed(state, u.id) ? t.complete : t.incomplete} · ${t.attempts} ${attempts}`
+    out.push(`${i + 1}. ${unitName(state, u.id, review.language)}: ${completed(state, u.id) ? t.complete : t.incomplete} · ${t.attempts} ${attempts}`
       + `${ids.length ? ` · ${ids.join(", ")}` : ""} (${u.id})`);
   });
   return out.join("\n") + "\n";

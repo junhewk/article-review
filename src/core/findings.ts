@@ -10,9 +10,10 @@ import { sha256File } from "./io.ts";
 import { parseDocument, type Segment } from "./parsers.ts";
 import { cpLength, strip } from "./compat/text.ts";
 import { foldTypography } from "./typography.ts";
+import type { Structure } from "./document-structure.ts";
 
 export type Document = { source_id: "manuscript"; path: string; sha256: string; format: string; parser?: string;
-  page_count: number | null; warnings: string[]; segments: Segment[] };
+  page_count: number | null; warnings: string[]; segments: Segment[]; structure?: Structure };
 
 /** Path.expanduser().resolve(): symlinks followed where the path exists. */
 function resolved(p: string): string {
@@ -70,7 +71,7 @@ export function openParsedDocument(p: string, format: unknown, blocks: unknown, 
 }
 
 export const STORED_VERSION = "source-1";
-export const STORED_BLOCK_KINDS = new Set([...HOST_BLOCK_KINDS, "page_block", "table", "spreadsheet_row"]);
+export const STORED_BLOCK_KINDS = new Set([...HOST_BLOCK_KINDS, "page_block", "page_furniture", "table", "spreadsheet_row"]);
 export const STORED_FORMATS = new Set(["pdf", "docx", "xlsx", "markdown", "text", ...Object.values(HOST_PARSED_FORMATS)]);
 
 /** A manuscript reopened from the blocks its workspace stored when it was first opened. */

@@ -2,6 +2,7 @@
  * Basic checks use only saved replies from the exact metadata URLs built from the saved entries. */
 import { localReport, normalized } from "./references.ts";
 import { referenceStart, valid } from "./reference-review.ts";
+import { structureOf } from "./document-structure.ts";
 
 type Obj = Record<string, any>;
 const doi = (value: unknown) => String(value ?? "").toLowerCase().replace(/^https?:\/\/doi\.org\//, "").replace(/[.,;]+$/, "");
@@ -13,7 +14,7 @@ function yearOf(value: any): string {
 export function citationChecks(document: Obj, supplied: Obj | null = null): Obj {
   const state = supplied ?? referenceStart(document);
   valid(document, state);
-  const local = localReport(document.segments);
+  const local = localReport(document.segments, structureOf(document));
   const basic = state.entries.map((entry: Obj) => {
     const lookups = state.lookups.filter((l: Obj) => l.referenceId === entry.reference_id);
     const expected = (entry.dois ?? []).map(doi), text = normalized(entry.text);

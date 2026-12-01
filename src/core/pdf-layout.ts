@@ -238,8 +238,13 @@ function groupTextboxes(bbox: Rect, boxes: TextBox[]): Element[] {
  * LTPage.analyze over one page's characters (in content order), then the text of each
  * LTTextContainer in the page's final order: the ordered boxes, then the empty lines.
  */
-/** A laid-out box: its text as pdfminer gives it, its line count, and each visible character's height and font. */
-export type PageBox = { text: string; lines: number; glyphs: { height: number; font: string }[] };
+/**
+ * A laid-out box: its text as pdfminer gives it, its line count, and each visible character's height
+ * and font. `chars` spells the text out (each character or inserted space, with its printed line, and
+ * for a character its height and bottom edge), for the passes that read typography inside a line.
+ */
+export type PageBox = { text: string; lines: number; glyphs: { height: number; font: string }[]; chars?: PdfChar[] };
+export type PdfChar = { text: string; line: number; height?: number; y0?: number };
 
 export function pageTexts(bbox: Rect, chars: Char[]): string[] {
   return pageBoxes(bbox, chars).map(b => b.text);
@@ -258,6 +263,8 @@ export function pageBoxes(bbox: Rect, chars: Char[]): PageBox[] {
   stableSort(boxes, b => b.index);
   const glyphs = (lines: Line[]) => lines.flatMap(l => l.objs.filter((o): o is LTChar => typeof o !== "string" && !isspace(o.text))
     .map(o => ({ height: o.height, font: o.font })));
-  return [...boxes.map(b => ({ text: b.text(), lines: b.lines.length, glyphs: glyphs(b.lines) })),
-    ...empties.map(l => ({ text: l.text(), lines: 1, glyphs: glyphs([l]) }))];
+  const spelled = (lines: Line[]): PdfChar[] => lines.flatMap((l, line) => l.objs.map(o => typeof o === "string" ? { text: o, line }
+    : { text: o.text, line, height: o.height, y0: o.y0 }));
+  return [...boxes.map(b => ({ text: b.text(), lines: b.lines.length, glyphs: glyphs(b.lines), chars: spelled(b.lines) })),
+    ...empties.map(l => ({ text: l.text(), lines: 1, glyphs: glyphs([l]), chars: spelled([l]) }))];
 }

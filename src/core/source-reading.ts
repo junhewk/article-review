@@ -2,11 +2,12 @@
 import { createHash } from "node:crypto";
 import { ReviewError } from "./errors.ts";
 import { casefold, cpFind, cpLength, cpSlice, strip } from "./compat/text.ts";
+import { structureOf } from "./document-structure.ts";
 
 type Document = { sha256: string; segments: Array<{ segment_id: string; locator: string; kind: string; text: string }> };
 export type SourceSpan = { blockId: string; start: number; end: number };
 export type ReadingGroup = {
-  id: string; title: string; section: "abstract" | "body" | "references";
+  id: string; title: string; section: "abstract" | "body" | "notes" | "references";
   spans: SourceSpan[]; characters: number; headingTitles: string[]; split: boolean;
 };
 export type SourceSelection = SourceSpan & { selectionId: string; bindingId: string; locator: string; quote: string };
@@ -14,26 +15,27 @@ export type SourceReadingState = {
   policy: typeof SOURCE_READING_POLICY; sourceHash: string; taskId: string; selections: SourceSelection[];
 };
 export type SourcePassage = { spans: Array<SourceSpan & { locator: string; quote: string }>; quote: string; selectionIds: string[] };
-export const SOURCE_READING_POLICY = "source-reading-groups-1";
+export const SOURCE_READING_POLICY = "source-reading-groups-2";
 export const SOURCE_READING_LIMITS = {
   targetCharacters: 12000, maxCharacters: 16000, maxSpans: 64, smallTailCharacters: 4000,
   directoryGroups: 40, pageCharacters: 6000, pageSpans: 32, pageBytes: 48000,
 } as const;
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const ABSTRACT = new Set(["abstract", "초록", "국문초록", "국문 초록", "요약"]);
-const REFERENCES = new Set(["references", "bibliography", "literature cited", "참고문헌", "참고 문헌"]);
-const label = (value: string) => strip(casefold(strip(value)), ":：. ");
 type Atom = SourceSpan & { heading?: string };
 
-/** Ordinary headings are soft boundaries; abstract/body/reference regions stay separate. */
+/**
+ * Ordinary headings are soft boundaries; abstract/body/reference regions stay separate. Regions
+ * follow the document structure (document-structure.ts); notes, which a PDF places between pages,
+ * are one region after the rest, and page furniture is not read.
+ */
 export function sourceReadingGroups(input: Record<string, any>): ReadingGroup[] {
   const document = input as Document;
+  const roles = structureOf(document).roles;
   const regions: Array<{ section: ReadingGroup["section"]; atoms: Atom[] }> = [];
-  let section: ReadingGroup["section"] = "body";
-  for (const block of document.segments) {
-    const name = label(block.text);
-    const heading = block.kind === "heading" || ABSTRACT.has(name) || REFERENCES.has(name);
-    if (heading) section = ABSTRACT.has(name) ? "abstract" : REFERENCES.has(name) ? "references" : "body";
+  const ordered = [...document.segments.entries()].filter(([i]) => roles[i].section !== "notes" && roles[i].section !== "excluded")
+    .concat([...document.segments.entries()].filter(([i]) => roles[i].section === "notes"));
+  for (const [i, block] of ordered) {
+    const heading = roles[i].heading !== null, section = roles[i].section as ReadingGroup["section"];
     if (!regions.length || regions.at(-1)!.section !== section) regions.push({ section, atoms: [] });
     const atoms = regions.at(-1)!.atoms, length = cpLength(block.text);
     if (length) atoms.push({ blockId: block.segment_id, start: 0, end: length, ...(heading ? { heading: block.text } : {}) });

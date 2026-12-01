@@ -14,6 +14,7 @@ import { DOI, localReport, metadataItems, metadataUrl, normalized, partitionSegm
 import { IDENT, QUOTE, TEXT, array, blocks, checkValue, enumOf, obj } from "./schema.ts";
 import { contains, dget, find, fresh, get, isDict, iter, need, pySet, pySorted, reversed, same, substring, truthy } from "./python-values.ts";
 import { htmlData } from "./html-text.ts";
+import { structureOf } from "./document-structure.ts";
 
 type Obj = Record<string, any>;
 
@@ -77,9 +78,9 @@ function text(v: unknown): string {
 export const latestLink = (state: Obj, lid: unknown): Obj | null => find(reversed(need(state, "links")), (x: Obj) => same(need(x, "id"), lid));
 
 export function referenceStart(document: Obj): Obj {
-  const report = localReport(need(document, "segments"));
+  const report = localReport(need(document, "segments"), structureOf(document));
   if (!report.entries.length) {
-    const [, raw] = partitionSegments(document.segments);
+    const [, raw] = partitionSegments(document.segments, structureOf(document));
     // Preserve unresolved bibliography paragraphs as candidates; do not use Korean
     // lexical patterns to infer support or silently certify citation boundaries.
     for (const item of raw) {

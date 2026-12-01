@@ -45,7 +45,7 @@ let compared = 0;
  * run without it; their rejections are still asserted call by call.
  */
 class Run {
-  constructor(private readonly oracle = false) {}
+  constructor(private readonly oracle = false, private readonly migrate?: (kw: Obj, want: Got) => Got) {}
   private steps: { fn: string; kw: Obj; got: Got; label: string }[] = [];
   call(fn: string, kw: Obj, label = fn): Got {
     const got = mine(fn, kw);
@@ -69,7 +69,7 @@ class Run {
     const want = oracleRaw(this.steps.map(s => ({ op: "core", module: "passage_review", function: s.fn, args: [], kwargs: s.kw }))).map(theirs);
     this.steps.forEach((s, i) => {
       const { value: _value, ...got } = s.got;
-      assert.deepEqual(got, want[i], s.label);
+      assert.deepEqual(got, this.migrate ? this.migrate(s.kw, want[i]) : want[i], s.label);
     });
     compared += this.steps.length;
   }
@@ -144,8 +144,23 @@ test("splitlines(keepends=True) as Python breaks lines", () => {
   assert.deepEqual(splitlinesKeepends("\n\n😀 x\x1dy"), ["\n", "\n", "😀 ", "x\x1d", "y"]);
 });
 
+/**
+ * A deliberate difference (document-structure.ts): notes are read as units of their own, titled
+ * 각주, after the body and before the abstract; Python left a note's unit where the note fell.
+ */
+function notesAfterBody(kw: Obj, want: Got): Got {
+  const notes = new Set((kw.document?.segments ?? []).filter((s: Obj) => s.kind === "footnote" || s.kind === "endnote").map((s: Obj) => s.segment_id));
+  if (!("json" in want) || !notes.size) return want;
+  const plan = JSON.parse(want.json!), note = (u: Obj) => u.spans.every((span: Obj) => notes.has(span.blockId));
+  plan.units = [...plan.units.filter((u: Obj) => !note(u) && u.section !== "abstract"),
+    ...plan.units.filter(note).map((u: Obj) => ({ ...u, section: "notes", title: "각주" })),
+    ...plan.units.filter((u: Obj) => !note(u) && u.section === "abstract")];
+  if (plan.remaining) plan.remaining = plan.units.map((u: Obj) => u.id).filter((id: string) => plan.remaining.includes(id));
+  return { json: text(plan) };
+}
+
 test("passage_plan covers varied documents as the Python core does", () => {
-  const run = new Run(true);
+  const run = new Run(true, notesAfterBody);
   const plans: Obj[] = [
     doc,
     // The Python test's document: abstract last, a 13,500-character Hangul+emoji block in three spans.
