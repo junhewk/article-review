@@ -30,7 +30,8 @@
     stores kernel state in the work folder and writes readable views.
   - Presentation (`present.ts` and `*-summary.ts`): every module's closing tool returns `summary`,
     one line per item for the agent to show as written, and writes a report file in the review's
-    language with the details. Long text stays in the file; the summary never expands it.
+    language with the details. Long text stays in the file; the summary never expands it. The
+    language is English unless the user writes in Korean or asks for Korean.
   - The host never re-implements a kernel rule.
 
 ## Validity, not process

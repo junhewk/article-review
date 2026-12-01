@@ -111,7 +111,7 @@ export class PassageModule implements Module {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     let review: Review, state: Obj | null, archived: string | null = null;
     if (fs.existsSync(this.files(dir).review)) ({ review, state } = this.read(dir));
-    else { review = { kind, profile: kind === "section" ? "prose" : args.profile, language: args.language ?? "ko", workDir, job: null, jobs: 0, attempts: {} }; state = null; }
+    else { review = { kind, profile: kind === "section" ? "prose" : args.profile, language: args.language ?? "en", workDir, job: null, jobs: 0, attempts: {} }; state = null; }
     if (state && !current(document, state, review)) {
       for (let n = 1; ; n++) if (!fs.existsSync(archived = `${dir}-previous-${n}`)) break;
       fs.renameSync(dir, archived!);

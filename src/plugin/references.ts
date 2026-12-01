@@ -73,7 +73,7 @@ export class ReferencesModule implements Module {
     const save = (next: Obj) => { state = next; writeJson(file, next); };
     // The report's language: set by references_check, kept for the other tools.
     const settings = path.join(dir, "meta.json");
-    const language: Language = args.language ?? (fs.existsSync(settings) ? readJson(settings).language : null) ?? "ko";
+    const language: Language = args.language ?? (fs.existsSync(settings) ? readJson(settings).language : null) ?? "en";
     if (args.language) writeJson(settings, { language });
     try {
       if (name === "references_lookup") {

@@ -135,7 +135,7 @@ export class CitationsModule implements Module {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     let meta: Meta, state: Obj | null = null;
     if (fs.existsSync(this.files(dir).meta)) ({ meta, state } = this.read(dir));
-    else meta = { language: args.language ?? "ko", workDir, job: null, jobs: 0, tasks: 0 };
+    else meta = { language: args.language ?? "en", workDir, job: null, jobs: 0, tasks: 0 };
     if (args.language) meta.language = args.language;
     if (!meta.job) {
       meta.jobs++; meta.job = `job-${meta.jobs}`;

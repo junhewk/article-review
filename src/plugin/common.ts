@@ -71,5 +71,5 @@ export const writeJson = (file: string, value: unknown) => writePrivate(file, JS
 export const readJson = (file: string): any => JSON.parse(fs.readFileSync(file, "utf8"));
 
 export const message = (error: unknown) => error instanceof Error ? error.message : String(error);
-export const LANGUAGE = { type: "string", enum: ["ko", "en"], description: "Language of the model-written prose (default ko). Quotations stay in the source's language." };
+export const LANGUAGE = { type: "string", enum: ["ko", "en"], description: "Language of the summaries, reports and model-written prose: en (the default), or ko when the user writes in Korean or asks for Korean. Quotations stay in the source's language." };
 export const DIR = (description: string) => ({ type: "string", minLength: 1, maxLength: 4096, description });

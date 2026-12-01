@@ -94,7 +94,7 @@ export class Workspace implements Module {
     const problem = schemaProblem(args ?? {}, tool.inputSchema);
     if (problem) throw new ToolError(problem);
     if (name === "source_structure") return this.correct(args);
-    const language: Language = args.language ?? "ko";
+    const language: Language = args.language ?? "en";
     const document = await openSource(this.resolve(args.path));
     if (!document.segments.length) throw new ToolError("The source has no readable text", { warnings: document.warnings });
     const dir = path.join(path.dirname(document.path), path.basename(document.path) + SUFFIX);
@@ -147,7 +147,7 @@ export class Workspace implements Module {
     if (problem) throw new ToolError(problem);
     if (added.length || args.reset) writeJson(path.join(dir, STRUCTURE), { version: STRUCTURE_VERSION, sha256: document.sha256, corrections });
     this.documents.set(dir, this.structured(dir, document));
-    return this.summary(dir, source, null, args.language ?? "ko");
+    return this.summary(dir, source, null, args.language ?? "en");
   }
 
   private record(dir: string, required = true): SourceRecord | null {

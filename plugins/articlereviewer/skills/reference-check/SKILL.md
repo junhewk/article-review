@@ -16,10 +16,13 @@ The articlereviewer tools parse the source's bibliography and check it in two la
 
 ## Workflow
 
+`language` is `en` unless the user writes in Korean or asks for Korean; then it is `ko`. Pass the
+same value to every call, `open_source` included.
+
 1. `open_source` with the file's absolute path and `language`; keep `work_dir`. Show its `summary`
    as returned: it says where the headings, abstract, notes and bibliography were found. If any of
    that is wrong, correct it with `source_structure` (block IDs are in `structure.md`) before going on.
-2. `references_check` with `work_dir` and `language` (`ko` or `en`). Read `issues` and `entries`
+2. `references_check` with `work_dir` and `language`. Read `issues` and `entries`
    (each has a `referenceId`, such as `ref-0012`, shown to the user as `R12`).
 3. For the entries worth checking, call `references_lookup`. Calling it again repeats the request,
    for example after a network failure or with the other provider or search mode.

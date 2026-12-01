@@ -48,7 +48,7 @@ Ask in your own words and give the file's absolute path. For example:
 - "Check the references in /abs/path/manuscript.hwpx, then look up the ones without a DOI."
 - "Check whether the citations in /abs/path/paper.pdf say what the cited works say."
 
-Results are written in Korean (`ko`, the default) or English (`en`); say which you want.
+Results are in English by default. Ask in Korean, or ask for Korean, and they are written in Korean.
 
 ### What you see
 

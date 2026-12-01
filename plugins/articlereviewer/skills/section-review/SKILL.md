@@ -12,10 +12,13 @@ question tied to exact passages, shown with the model's own labels.
 
 ## Workflow
 
+`language` is `en` unless the user writes in Korean or asks for Korean; then it is `ko`. Pass the
+same value to every call, `open_source` included.
+
 1. `open_source` with the file's absolute path and `language`; keep `work_dir`. Show its `summary`
    as returned: it says where the headings, abstract, notes and bibliography were found. If any of
    that is wrong, correct it with `source_structure` (block IDs are in `structure.md`) before going on.
-2. `section_start` with `work_dir` and `language` (`ko` or `en`). It returns `review_dir` and the
+2. `section_start` with `work_dir` and `language`. It returns `review_dir` and the
    units.
 3. For each unit you want reviewed, in any order:
    - `review_open_unit` returns `attempt_id`, `contract` (system text and tool schemas), `skill`

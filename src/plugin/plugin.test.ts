@@ -82,7 +82,9 @@ test("open_source shows the structure it found; source_structure corrects it and
     "Kim Y. Timetables. Health Serv Res. 2017;4:10-12. doi:10.1234/test-five"];
   const { file, server } = setup(t, ["# A synthetic clinic note", "Reminders reduced missed visits (Smith 2020; Jones 2021).",
     "## Conclusion", "They should be adopted where conditions match.", ...entries].join("\n\n"));
-  const opened = await server.call("open_source", { path: file });
+  const english = await server.call("open_source", { path: file });
+  assert.match(english.summary, /^\*\*Source structure\*\* \(MARKDOWN · 9 blocks\)\n/, "English unless Korean is asked for");
+  const opened = await server.call("open_source", { path: file, language: "ko" });
   const structureFile = path.join(opened.work_dir, "structure.md");
   assert.equal(opened.summary, ["**원문 구조** (MARKDOWN · 블록 9개)", "",
     "- 제목 2개: A synthetic clinic note · Conclusion", "- 초록 표시 없음: 전부 본문으로 읽습니다",
@@ -90,7 +92,7 @@ test("open_source shows the structure it found; source_structure corrects it and
     `틀린 곳은 source_structure로 고칠 수 있습니다. 블록별 판정: ${structureFile}`].join("\n"));
   assert.match(opened.show, /exactly as written/);
   assert.match(fs.readFileSync(structureFile, "utf8"), /- seg-00005 · heading:Conclusion\/lines:9-9 · 참고문헌 \(내용으로 추정, 확인 필요\) · Smith J\. Reminders/);
-  const references = await server.call("references_check", { work_dir: opened.work_dir });
+  const references = await server.call("references_check", { work_dir: opened.work_dir, language: "ko" });
   assert.equal(references.referenceCount, 5);
   assert.match(references.summary, /- 참고문헌 제목 없이 항목의 형식으로 찾은 참고문헌입니다\./);
   const review = await server.call("section_start", { work_dir: opened.work_dir });
@@ -98,7 +100,7 @@ test("open_source shows the structure it found; source_structure corrects it and
   // The agent leaves the conclusion out and marks the first entry as body; reviews begun before are kept.
   assert.match((await rejected(server.call("source_structure", { work_dir: opened.work_dir, corrections: [{ from: "seg-00009", to: "seg-00001", section: "body" }] }))).error,
     /seg-00009 comes after seg-00001/);
-  const corrected = await server.call("source_structure", { work_dir: opened.work_dir, language: "en",
+  const corrected = await server.call("source_structure", { work_dir: opened.work_dir,
     corrections: [{ from: "seg-00004", section: "excluded" }, { from: "seg-00005", section: "body" }] });
   assert.match(corrected.summary, /^\*\*Source structure\*\* \(MARKDOWN · 9 blocks\)\n\n- 2 headings: A synthetic clinic note · Conclusion\n/);
   assert.match(corrected.summary, /\n- Bibliography: from seg-00006, 4 blocks \(inferred from content; check it\)\n- Left out: 1 block the agent left out\n/);
@@ -111,7 +113,7 @@ test("open_source shows the structure it found; source_structure corrects it and
   // Corrections persist when the same file is opened again, and reset drops them.
   assert.match((await server.call("open_source", { path: file })).summary, /Left out|제외/);
   const reset = await server.call("source_structure", { work_dir: opened.work_dir, reset: true });
-  assert.doesNotMatch(reset.summary, /제외/);
+  assert.doesNotMatch(reset.summary, /Left out/);
 });
 
 test("DOC, HWP and HWPX sources open through their readers", async t => {

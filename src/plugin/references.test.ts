@@ -41,12 +41,12 @@ const rejected = async (promise: Promise<unknown>) => {
 test("references_check parses the bibliography and reports local issues without any request", async t => {
   const { file, server } = setup(t);
   const { work_dir } = await server.call("open_source", { path: file });
-  const report = await server.call("references_check", { work_dir });
+  const report = await server.call("references_check", { work_dir, language: "ko" });
   assert.equal(report.referenceCount, 2);
   assert.deepEqual(report.entries.map((e: any) => [e.referenceId, e.status]), [["ref-0001", "not_checked"], ["ref-0002", "not_checked"]]);
   assert.ok(report.issues.some((i: any) => i.kind === "citation_without_reference"));
   const md = fs.readFileSync(report.outputs.markdown, "utf8");
-  assert.match(md, /^# 참고문헌 점검: note\.md/, "Korean by default");
+  assert.match(md, /^# 참고문헌 점검: note\.md/, "Korean when asked");
   assert.match(md, /- 본문 인용에 해당하는 항목 없음: 3\n/);
   assert.match(md, /- \*\*R1\*\* \[조회 안 함\] Smith J\. Road markings/);
   assert.equal(report.summary, ["**참고문헌 점검** (2개 · 인용 방식 번호식 · 파싱 신뢰도 높음)", "",
@@ -81,7 +81,8 @@ test("a lookup fetches the exact URL built from the entry, can be repeated, and 
   assert.equal(failed.entryStatus, "unresolved", "a failed lookup is unresolved, not proof of a missing work");
   const report = await server.call("references_check", { work_dir });
   assert.deepEqual(report.entries.map((e: any) => e.status), ["matching_record", "unresolved"]);
-  assert.match(report.summary, /\n\n서지 조회 2개: 일치 1 · 미확인 1\n- R2 미확인: Jones K\. Navigation\. Test Journal\. 2021;2:4-6\. doi:10\.1234\/…\n\(기록이 없다고/);
+  // No language was asked for in this folder: English.
+  assert.match(report.summary, /\n\n2 looked up: matching 1 · unresolved 1\n- R2 unresolved: Jones K\. Navigation\. Test Journal\. 2021;2:4-6\. doi:10\.1234\/…\n\(a missing record is not proof/);
   assert.equal(report.summary.includes("R1 "), false, "matching entries are counted, not listed");
   assert.match((await rejected(server.call("references_lookup", { work_dir, reference_id: "ref-0009" }))).error, /Unknown reference/);
   assert.match((await rejected(server.call("references_lookup", { work_dir, reference_id: "ref-0001", provider: "pubmed" }))).error, /\$\.provider/);

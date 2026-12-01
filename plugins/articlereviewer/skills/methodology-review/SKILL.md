@@ -12,6 +12,9 @@ calculator, data replay or fetching of cited papers.
 
 ## Workflow
 
+`language` is `en` unless the user writes in Korean or asks for Korean; then it is `ko`. Pass the
+same value to every call, `open_source` included.
+
 1. `open_source` with the file's absolute path and `language`; keep `work_dir`. Show its `summary`
    as returned: it says where the headings, abstract, notes and bibliography were found. If any of
    that is wrong, correct it with `source_structure` (block IDs are in `structure.md`) before going on.

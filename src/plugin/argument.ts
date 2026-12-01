@@ -63,7 +63,7 @@ export class ArgumentModule implements Module {
     const problem = schemaProblem(args ?? {}, this.tools()[0].inputSchema);
     if (problem) throw new ToolError(problem);
     const { dir: workDir, document } = await this.workspace.load(args.work_dir);
-    const language: Language = args.language ?? "ko";
+    const language: Language = args.language ?? "en";
     const root = path.join(workDir, "argument");
     fs.mkdirSync(root, { recursive: true, mode: 0o700 });
     let n = 1;

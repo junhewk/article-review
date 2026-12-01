@@ -13,12 +13,12 @@ export function parseLocale(value: unknown): Locale | undefined {
 }
 
 export function withLocale<T>(locale: Locale | undefined, fn: () => T): T {
-  return store.run(locale ?? "ko", fn);
+  return store.run(locale ?? "en", fn);
 }
 
-/** Korean outside a request (startup, background runs), matching the app's original behaviour. */
+/** English outside a request (startup, background runs); Korean only when a request asks for it. */
 export function requestLocale(): Locale {
-  return store.getStore() ?? "ko";
+  return store.getStore() ?? "en";
 }
 
 /** Server-side text in both languages; English must provide every Korean entry with the same shape. */
