@@ -16,6 +16,9 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
 export const repo = fileURLToPath(new URL("../..", import.meta.url));
+// Readers report real paths. Where the temporary folder is a symlink (macOS: /var → /private/var),
+// a test would get back a different path than the one its case named, so work under the real one.
+process.env.TMPDIR = fs.realpathSync(os.tmpdir());
 const stores = { repo: path.join(repo, "test", "oracle") };
 
 /** Python's output for a command line a test ran (recorded, as the oracle's answers are). */
