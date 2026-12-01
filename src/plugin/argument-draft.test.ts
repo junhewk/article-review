@@ -49,12 +49,10 @@ function draft(ids: string[], statement = "Synthetic substantive claim") {
     mainConclusionId: "C", scope: "Main synthetic reasoning only", limits: "Not semantic verification" };
 }
 
-test("a draft reads the whole source through the core, saves once and writes readable views", async t => {
+test("a draft reads the source through the core, saves readable views and can be resubmitted", async t => {
   const { root, file, host } = setup(t);
   const start = await host.call("start_draft", { path: file, language: "en", out_dir: "out" });
   assert.equal(start.draft_dir, path.join(root, "out"));
-  assert.equal(start.semanticCertification, false);
-  assert.equal(start.autoLogicalCorrection, false);
   assert.match(start.instructions, /provisional starting point/);
   const ids = await readEverything(host, start.draft_dir);
   const status = await host.call("reading_status", { draft_dir: start.draft_dir });
@@ -62,9 +60,10 @@ test("a draft reads the whole source through the core, saves once and writes rea
   const saved = await host.call("submit_backbone", { draft_dir: start.draft_dir, ...draft(ids) });
   assert.equal(saved.status, "complete");
   assert.equal(saved.reviewStatus, "unreviewed_draft");
-  assert.equal(saved.completionMeaning, "submission_only");
   const backbone = JSON.parse(fs.readFileSync(saved.outputs.json, "utf8"));
-  assert.equal(backbone.version, "argument-draft-1");
+  assert.equal(backbone.version, "argument-draft-2");
+  assert.equal(backbone.completionMeaning, "submission_only");
+  assert.equal(backbone.coverage.complete, true);
   assert.equal(backbone.steps[0].evidence[0].quote.length > 0, true, "the core resolves exact passages");
   assert.match(fs.readFileSync(saved.outputs.text, "utf8"), /^Argument reconstruction draft/);
   const html = fs.readFileSync(saved.outputs.html, "utf8");
@@ -73,42 +72,56 @@ test("a draft reads the whole source through the core, saves once and writes rea
   assert.equal(/<script|https?:\/\//.test(html), false, "the page is static and loads nothing");
   assert.match(fs.readFileSync(saved.outputs.mermaid, "utf8"), /^flowchart TD\n/);
   for (const output of Object.values<string>(saved.outputs)) assert.equal(fs.statSync(output).mode & 0o077, 0);
-  const ended = await rejected(host.call("submit_backbone", { draft_dir: start.draft_dir, ...draft(ids) }));
-  assert.equal(ended.ended, true);
-  assert.equal(ended.status, "complete");
+  const again = await host.call("submit_backbone", { draft_dir: start.draft_dir, ...draft(ids, "Revised claim") });
+  assert.equal(again.submission, 2);
+  assert.match(fs.readFileSync(saved.outputs.html, "utf8"), /Revised claim/);
 });
 
-test("rejected inputs use the core's correction allowance and then end the draft", async t => {
+test("rejected calls are reported and the draft goes on", async t => {
   const { file, host } = setup(t);
   const start = await host.call("start_draft", { path: file, out_dir: "out" });
-  const early = await rejected(host.call("submit_backbone", { draft_dir: start.draft_dir, ...draft(["s1"]) }));
-  assert.equal(early.correctable, true);
-  assert.match(early.error, /Read every/);
+  const unknown = await rejected(host.call("submit_backbone", { draft_dir: start.draft_dir, ...draft(["s1"]) }));
+  assert.match(unknown.error, /actually delivered/);
   const schema = await rejected(host.call("document_outline", { draft_dir: start.draft_dir, after: null, extra: 1 }));
-  assert.equal(schema.correctable, true);
   assert.match(schema.error, /\$\.extra: unexpected field/);
-  assert.equal(schema.correctionsUsed, 2);
-  const last = await rejected(host.call("document_outline", { draft_dir: start.draft_dir, after: "" }));
-  assert.equal(last.correctable, false);
-  assert.equal(last.ended, true);
+  const cursor = await rejected(host.call("document_outline", { draft_dir: start.draft_dir, after: "" }));
+  assert.match(cursor.error, /\$\.after: text is empty/);
+  const group = await rejected(host.call("read_group", { draft_dir: start.draft_dir, groupId: "no-such-group", after: null }));
+  assert.ok(group.error);
+  // None of these ended anything: the draft reads on and saves.
+  const ids = await readEverything(host, start.draft_dir);
+  const saved = await host.call("submit_backbone", { draft_dir: start.draft_dir, ...draft(ids) });
+  assert.equal(saved.status, "complete");
   const session = JSON.parse(fs.readFileSync(path.join(start.draft_dir, "session.json"), "utf8"));
-  assert.equal(session.status, "failed");
-  assert.match(session.error, /correction allowance exhausted/);
+  assert.equal(session.status, "complete");
+  assert.equal(session.submissions, 1);
 });
 
-test("an unknown selector or a changed source ends the draft without saving a draft", async t => {
+test("a draft from partial reading is saved and says so", async t => {
+  const { file, host } = setup(t, [SOURCE, "## A later section", "Synthetic later reasoning. ".repeat(400)].join("\n\n"));
+  const start = await host.call("start_draft", { path: file, out_dir: "out", language: "en" });
+  const outline = await host.call("document_outline", { draft_dir: start.draft_dir, after: null });
+  assert.ok(outline.groups.length > 1);
+  await host.call("read_group", { draft_dir: start.draft_dir, groupId: outline.groups[0].id, after: null });
+  const session = JSON.parse(fs.readFileSync(path.join(start.draft_dir, "session.json"), "utf8"));
+  const ids = session.backbone.reading.selections.map((s: any) => s.selectionId);
+  const saved = await host.call("submit_backbone", { draft_dir: start.draft_dir, ...draft(ids) });
+  assert.equal(saved.coverage.complete, false);
+  assert.match(fs.readFileSync(saved.outputs.html, "utf8"), /Drafted from partial reading/);
+});
+
+test("an unknown selector saves nothing; a changed source is reported", async t => {
   const { file, host } = setup(t);
   const start = await host.call("start_draft", { path: file, out_dir: "out" });
   const ids = await readEverything(host, start.draft_dir);
   const bad = await rejected(host.call("submit_backbone", { draft_dir: start.draft_dir, ...draft(["s999", ...ids.slice(1)]) }));
-  assert.equal(bad.ended, true);
+  assert.ok(bad.error);
   assert.equal(fs.existsSync(path.join(start.draft_dir, "backbone.json")), false);
 
   const fresh = new ArgumentDraftHost();
   const other = await fresh.call("start_draft", { path: file, out_dir: path.join(path.dirname(file), "second") });
   fs.appendFileSync(file, "\n\nA later edit.");
   const changed = await rejected(new ArgumentDraftHost().call("reading_status", { draft_dir: other.draft_dir }));
-  assert.equal(changed.ended, true);
   assert.match(changed.error, /source file changed/);
 });
 
@@ -123,7 +136,7 @@ test("start_draft refuses a used folder and an unsupported format", async t => {
   assert.match(path.relative(fs.realpathSync(root), started.draft_dir), /^argument-drafts\/paper-\d{8}-\d{6}$/);
 });
 
-test("finish_incomplete records limits and ends the draft", async t => {
+test("finish_incomplete records limits", async t => {
   const { file, host } = setup(t);
   const start = await host.call("start_draft", { path: file, out_dir: "out", language: "en" });
   const saved = await host.call("finish_incomplete", { draft_dir: start.draft_dir, scope: "Only the title was delivered", limits: "Source delivery stopped" });

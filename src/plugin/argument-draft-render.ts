@@ -14,6 +14,7 @@ const LABELS = {
     steps: "논증 단계", source: "원문 구절", conditions: "성립 조건", qualifications: "한정", added: "재구성에서 보충한 주장",
     connection: "제안된 연결", related: "연결된 단계", alsoFor: "다른 단계에도 연결됨", applied: "적용 조건",
     incomplete: "재구성 미완료", coverage: "읽기 범위", generated: "생성", file: "원문 파일",
+    partial: (unread: number, total: number) => `원문을 일부만 읽고 만든 초안입니다: 읽기 묶음 ${total}개 중 ${unread}개를 읽지 않았습니다.`,
     roles: { premise: "전제", intermediate_conclusion: "중간 결론", main_conclusion: "중심 결론" } as Record<string, string>,
     claimTypes: { evaluative: "가치 평가", normative: "규범적 주장", factual: "사실 주장", comparative: "비교", conceptual: "개념적 주장", other: "기타" } as Record<string, string>,
     materialTypes: { example: "예시", analogy: "비유", thought_experiment: "사고 실험", definition: "정의", objection: "반론", reply: "응답", qualification: "한정", context: "맥락" } as Record<string, string>,
@@ -29,6 +30,7 @@ const LABELS = {
     steps: "Reasoning steps", source: "Source passages", conditions: "Conditions", qualifications: "Qualifications", added: "Statement added in reconstruction",
     connection: "Proposed connection", related: "Linked steps", alsoFor: "Also linked to another step", applied: "Applied condition",
     incomplete: "Reconstruction incomplete", coverage: "Reading coverage", generated: "Generated", file: "Source file",
+    partial: (unread: number, total: number) => `Drafted from partial reading: ${unread} of ${total} source groups were not read.`,
     roles: { premise: "Premise", intermediate_conclusion: "Intermediate conclusion", main_conclusion: "Central conclusion" } as Record<string, string>,
     claimTypes: { evaluative: "Value judgment", normative: "Normative claim", factual: "Factual claim", comparative: "Comparison", conceptual: "Conceptual claim", other: "Other" } as Record<string, string>,
     materialTypes: { example: "Example", analogy: "Analogy", thought_experiment: "Thought experiment", definition: "Definition", objection: "Objection", reply: "Reply", qualification: "Qualification", context: "Context" } as Record<string, string>,
@@ -290,10 +292,13 @@ export function draftHtml(result: Obj, options: { language: Language; sourceName
       + qualifiers + incoming + sources(step, t) + attached + elsewhere + `</li>`;
   }).join("");
   const unattached = materials.filter(m => !owner(m));
+  const coverage = result.coverage;
+  const partial = coverage && coverage.complete === false
+    ? `<p><strong>${escape(t.partial(Number(coverage.unreadGroups), Number(coverage.requiredGroups)))}</strong></p>` : "";
   return head(`${t.title} · ${options.sourceName}`)
     + `<header><h1>${t.title}</h1><span class="status">${t.status}</span><p class="note">${t.note}</p></header>`
     + `<h2>${t.problem}</h2><p class="problem">${escape(result.problem.statement)}</p>${sources(result.problem, t)}`
-    + `<section class="limits"><h2>${t.limits}</h2><p>${escape(result.limits)}</p></section>`
+    + `<section class="limits"><h2>${t.limits}</h2>${partial}<p>${escape(result.limits)}</p></section>`
     + `<h2>${t.diagram}</h2><p class="note">${t.diagramNote}</p><div class="diagram-wrap">${diagramSvg(result, options.language)}</div>`
     + `<h2>${t.steps}</h2><ol class="steps">${stepItems}</ol>`
     + (unattached.length ? `<section>${unattached.map(material).join("")}</section>` : "")

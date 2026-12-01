@@ -52,17 +52,25 @@ test("the new contract permits one integrated submission, not incremental graph 
   assert.equal(backboneContract("en").tools.length, 5);
 });
 
-test("directory previews and a partial page cannot satisfy full-source reading", () => {
-  const original = backboneStart(doc, "test-task"), complete = prepared(), input = payload(complete);
+test("directory previews do not count as reading; a draft from partial reading records its coverage", () => {
+  const original = backboneStart(doc, "test-task"), complete = prepared();
   assert.throws(() => backboneTool(doc, original, "document_outline", { after: "" }, "en"),
     (error: any) => error.name === "CorrectableToolInput" && /null to start/.test(error.message));
   const directory = backboneTool(doc, original, "document_outline", { after: null }, "en");
   assert.equal(directory.result.readCredit, false);
   assert.equal(backboneReadingStatus(doc, directory.state).complete, false);
-  assert.throws(() => backboneTool(doc, directory.state, "submit_backbone", input, "en"), /Read every/);
+  // Nothing was read: no selector exists to cite, so a draft that cites one is refused.
+  assert.throws(() => backboneTool(doc, directory.state, "submit_backbone", payload(complete), "en"));
   const read = backboneTool(doc, original, "read_group", { groupId: directory.result.groups[0].id, after: null }, "en");
   assert.ok(read.result.nextCursor);
-  assert.throws(() => backboneTool(doc, read.state, "submit_backbone", input, "en"), /Read every/);
+  const ids = read.state.reading.selections.map(s => s.selectionId);
+  const partial = payload(read.state);
+  for (const record of [partial.problem, ...partial.steps, ...partial.supportingMaterial]) record.selectionIds = ids.slice(0, 1);
+  partial.connections[1].selectionIds = ids.slice(0, 1);
+  const saved = backboneTool(doc, read.state, "submit_backbone", partial, "en");
+  assert.equal(saved.result.status, "complete");
+  assert.equal(saved.result.coverage.complete, false);
+  assert.ok(saved.result.coverage.unreadGroups > 0);
   assert.deepEqual(original, backboneStart(doc, "test-task"));
 });
 
@@ -78,8 +86,12 @@ test("a complete backbone preserves joint grounds, conditions and attached mater
   assert.equal(saved.result.supportingMaterial[0].evidence[0].quote, doc.segments[1].text);
   assert.equal(saved.result.problem.evidence[0].quote, state.reading.selections[0].quote);
   assert.equal(JSON.stringify(saved.result).includes('"selectionIds"'), true, "Canonical joined passages retain their receipt provenance");
+  assert.equal(saved.result.coverage.complete, true);
   assert.deepEqual(state, before);
-  assert.throws(() => backboneTool(doc, saved.state, "submit_backbone", payload(state), "en"), /ended/);
+  // A saved draft does not close the task: a later submission replaces it.
+  const changed = payload(state); changed.scope = "A narrower synthetic scope";
+  const again = backboneTool(doc, saved.state, "submit_backbone", changed, "en");
+  assert.equal(again.result.scope, "A narrower synthetic scope");
 });
 
 test("unknown targets, extra main conclusions, disconnected claims and repeated premises fail atomically", () => {

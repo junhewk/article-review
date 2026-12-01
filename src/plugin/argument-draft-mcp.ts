@@ -2,7 +2,7 @@
  * The argument-draft plugin's MCP server over stdio (newline-delimited JSON-RPC). It is bundled with
  * the core into plugins/argument-draft/server/ by scripts/plugin/build-argument-draft.mts.
  *
- * pdf.js's data files ship beside the bundle; the PDF reader is pointed at them (setPdfjsDataRoot). The process refuses network access.
+ * pdf.js's data files ship beside the bundle; the PDF reader is pointed at them (setPdfjsDataRoot). The process makes no network request.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -13,8 +13,8 @@ import { ArgumentDraftHost, DraftToolError } from "./argument-draft-host.ts";
 
 const VERSION = "0.1.0";
 const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const INSTRUCTIONS = "Provisional, source-linked argument drafts for a human reviewer. Use the argument-draft skill: "
-  + "start_draft, read the whole source, submit once. The draft is unreviewed; no tool certifies or corrects its logic.";
+const INSTRUCTIONS = "Provisional, source-linked argument drafts. Use the argument-draft skill: start_draft, read the source "
+  + "with read_group, then submit_backbone (a later submission replaces the saved views). Nothing certifies or corrects the logic.";
 
 /** A bundle ships pdf.js's data folders under pdfjs-dist/ beside it; returns whether they were found. */
 export function registerBundledPdfAssets(dir: string): boolean {

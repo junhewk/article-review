@@ -1,25 +1,22 @@
 /**
- * The argument-draft plugin's host: the same core kernel the app's runner uses
- * (src/core/argument-backbone.ts), driven by whichever agent calls the plugin's MCP tools instead of
- * the app's locked pi session. Review rules stay in the core. This host keeps each draft's state on
- * disk, applies the core's execution policy (bounded input corrections, one terminal submission) and
- * writes readable views. It never calls a model and makes no network request.
- *
- * What it cannot enforce: which model reads the source, how many requests or tokens the calling agent
- * spends, or whether the agent runs in a fresh context. Those belong to the host agent and its user.
+ * The argument-draft host: the core kernel (src/core/argument-backbone.ts) driven by whichever agent
+ * calls the plugin's MCP tools. It keeps each draft's state on disk and writes readable views. It
+ * checks that outputs are valid (schemas, issued selectors, links, an unchanged source); it does not
+ * limit how the agent works: a rejected call is reported and the draft goes on, and a later
+ * submission replaces the saved views. It never calls a model and makes no network request.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { backboneContract, backboneStart, backboneTool, BACKBONE_LIMITS, BACKBONE_VERSION, type BackboneState } from "../core/argument-backbone.ts";
-import { CorrectableToolInput, ReviewError } from "../core/errors.ts";
+import { ReviewError } from "../core/errors.ts";
 import { openDocument, type Document } from "../core/findings.ts";
 import { SUPPORTED_EXTENSIONS } from "../core/parsers.ts";
 import { backboneText } from "../backbone-text.ts";
 import { draftHtml, draftMermaid, type Language } from "./argument-draft-render.ts";
 
 type Obj = Record<string, any>;
-export const PLUGIN_POLICY = "argument-draft-plugin-1";
+export const PLUGIN_POLICY = "argument-draft-plugin-2";
 const SESSION = "session.json";
 const KERNEL_TOOLS = ["document_outline", "read_group", "reading_status", "submit_backbone", "finish_incomplete"] as const;
 export type KernelTool = (typeof KERNEL_TOOLS)[number];
@@ -27,11 +24,11 @@ export type KernelTool = (typeof KERNEL_TOOLS)[number];
 export type DraftSession = {
   policy: typeof PLUGIN_POLICY; kernel: typeof BACKBONE_VERSION; draftId: string; language: Language;
   source: { path: string; name: string; sha256: string; format: string; pages: number | null; blocks: number; warnings: string[] };
-  status: "reading" | "complete" | "incomplete" | "failed"; corrections: number; maxCorrections: number; toolCalls: number;
-  started: string; finished?: string; error?: string; outputs?: Record<string, string>; backbone: BackboneState;
+  status: "reading" | "complete" | "incomplete"; submissions: number; toolCalls: number;
+  started: string; saved?: string; outputs?: Record<string, string>; backbone: BackboneState;
 };
 
-/** A tool rejection the caller sees as an MCP tool error; `ended` says whether the draft can go on. */
+/** A tool rejection the caller sees as an MCP tool error. The draft can always go on. */
 export class DraftToolError extends Error {
   readonly payload: Obj;
   constructor(message: string, details: Obj = {}) { super(message); this.name = "DraftToolError"; this.payload = { error: message, ...details }; }
@@ -149,16 +146,15 @@ export class ArgumentDraftHost {
     const session: DraftSession = { policy: PLUGIN_POLICY, kernel: BACKBONE_VERSION, draftId, language,
       source: { path: document.path, name: path.basename(document.path), sha256: document.sha256, format: document.format,
         pages: document.page_count, blocks: document.segments.length, warnings: document.warnings },
-      status: "reading", corrections: 0, maxCorrections: 2, toolCalls: 0,
+      status: "reading", submissions: 0, toolCalls: 0,
       started: this.clock(), backbone: backboneStart(document, draftId) };
     this.documents.set(document.path, document);
     this.save(dir, session);
     this.event(dir, { start: true, source: session.source.name, sha256: document.sha256, language });
     return { draft_dir: dir, source: session.source, language, status: session.status,
-      purpose: contract.purpose, semanticCertification: contract.semanticCertification, autoLogicalCorrection: contract.autoLogicalCorrection,
       capacities: { steps: BACKBONE_LIMITS.steps, connections: BACKBONE_LIMITS.connections, supportingMaterial: BACKBONE_LIMITS.supportingMaterial },
-      inputCorrectionAllowance: session.maxCorrections,
-      next: "Follow `instructions` as the drafting contract. Call document_outline with after:null, read every group to the end with read_group, then submit_backbone once.",
+      next: "Use `instructions` as the drafting guide. Call document_outline with after:null, read groups with read_group "
+        + "(follow each nextCursor), then submit_backbone. A rejected call can be fixed and repeated; a later submission replaces the saved views.",
       instructions: contract.system };
   }
 
@@ -185,29 +181,15 @@ export class ArgumentDraftHost {
     return document;
   }
 
-  private end(dir: string, session: DraftSession, status: DraftSession["status"], error?: string) {
-    session.status = status; session.finished = this.clock();
-    if (error) session.error = error;
-    this.save(dir, session);
-  }
-
   private async kernel(dir: string, name: KernelTool, args: Obj): Promise<Obj> {
     const session = this.load(dir);
-    if (session.status !== "reading")
-      throw new DraftToolError(`This draft has ended (${session.status}); start a new draft to try again`,
-        { status: session.status, ended: true, outputs: session.outputs ?? null });
     session.toolCalls++;
     const { draft_dir: _dir, ...params } = args;
     const contract = backboneContract(session.language), tool = contract.tools.find(t => t.name === name)!;
     const reject = (message: string, details?: unknown) => {
-      // The core's bounded correction policy: each rejected input counts; past the allowance the draft ends.
-      session.corrections++;
-      const correctable = session.corrections <= session.maxCorrections;
-      this.event(dir, { tool: name, accepted: false, correction: session.corrections, correctable, error: message });
-      if (!correctable) this.end(dir, session, "failed", `Tool input correction allowance exhausted: ${message}`);
-      else this.save(dir, session);
-      return new DraftToolError(message, { correctable, ended: !correctable, details: details ?? null,
-        correctionsUsed: session.corrections, correctionAllowance: session.maxCorrections });
+      this.event(dir, { tool: name, accepted: false, error: message });
+      this.save(dir, session);
+      return new DraftToolError(message, details ? { details } : {});
     };
     const problem = schemaProblem(params, tool.parameters);
     if (problem) throw reject(`Use the declared ${name} schema: ${problem}`);
@@ -215,23 +197,20 @@ export class ArgumentDraftHost {
     try {
       reply = backboneTool(await this.document(session), session.backbone, name, params, session.language);
     } catch (error) {
-      if (error instanceof CorrectableToolInput) throw reject(error.message, error.details);
-      // A non-correctable core rejection ends the task, as it does in the app.
-      const message = error instanceof Error ? error.message : String(error);
-      this.event(dir, { tool: name, accepted: false, correctable: false, error: message });
-      this.end(dir, session, "failed", message);
-      throw new DraftToolError(message, { correctable: false, ended: true });
+      throw reject(error instanceof Error ? error.message : String(error), (error as { details?: unknown })?.details);
     }
     session.backbone = reply.state;
-    this.event(dir, { tool: name, accepted: true, done: reply.done });
+    this.event(dir, { tool: name, accepted: true, saved: reply.done });
     if (!reply.done) { this.save(dir, session); return reply.result; }
     const result = reply.result, outputs = this.write(dir, session, result);
-    session.outputs = outputs;
-    this.end(dir, session, result.status === "complete" ? "complete" : "incomplete");
-    return { status: session.status, reviewStatus: result.reviewStatus ?? null, completionMeaning: result.completionMeaning ?? null,
-      outputs, note: "Saved. The draft is provisional and unreviewed; the researcher judges and edits it against the source.",
+    session.outputs = outputs; session.status = result.status === "complete" ? "complete" : "incomplete";
+    session.submissions++; session.saved = this.clock();
+    this.save(dir, session);
+    return { status: session.status, submission: session.submissions, reviewStatus: result.reviewStatus ?? null,
+      outputs, coverage: result.coverage ?? null,
+      note: "Saved. The draft is provisional and unreviewed. Submitting again replaces these files.",
       ...(result.status === "complete" ? { steps: result.steps.length, connections: result.connections.length,
-        supportingMaterial: result.supportingMaterial.length } : { coverage: result.coverage }) };
+        supportingMaterial: result.supportingMaterial.length } : {}) };
   }
 
   private write(dir: string, session: DraftSession, result: Obj): Record<string, string> {
