@@ -1,0 +1,59 @@
+# Design
+
+## Layers
+
+- **Kernels (`src/core/`)**: pure functions `(document, state, …) → state`. Each module has a
+  contract (system text, tool schemas, a packaged skill under `src/core/resources/skills/`) and a
+  tool function returning `{state, result, done}`. Kernels call no model.
+  - Argument draft: `argument-backbone.ts` and `source-reading.ts`.
+  - Section and methodology review: `passage-review.ts`, `methodology-profiles.ts`, the context
+    modules and `passage-publication.ts`.
+  - References: `references.ts`, `citation-checks.ts` and `reference-review.ts`.
+  - Citation content: `reference-agent.ts`, `scholarly.ts`, `reference-*` and `citation-*`.
+- **Readers**: `findings.ts`, `parsers.ts` and `pdf*.ts` (PDF, DOCX, XLSX, Markdown, text), plus
+  `src/document-plugins/` (DOC, HWP, HWPX).
+- **Plugin host (`src/plugin/`)**: one MCP server.
+  - `workspace.ts` opens sources and owns the work folder; `server.ts` routes tools and runs one
+    folder's calls in order; `network.ts` restricts fetches to the fixed scholarly hosts.
+  - One module per review: `argument.ts`, `passages.ts`, `references.ts`, `citations.ts`. Each
+    stores kernel state in the work folder and writes readable views.
+  - The host never re-implements a kernel rule.
+
+## Validity, not process
+
+Kept, because they make an output true to its source:
+
+- selectors issued for passages actually read, with exact quotations filled in by the kernel;
+- tool-input schemas;
+- ID, link and graph structure;
+- source-hash change detection;
+- labels that say what something is ("partial reading", "possible recurrence", "rests on a
+  model-resolved meaning").
+
+Removed, because they policed how the tools are used:
+
+- request and token budgets, correction allowances, reserved or funded requests;
+- one-shot submission, read-everything gates and single-pass or no-retry rules;
+- per-URL approval, the lookup cap and budget pauses;
+- held questions and reviewer adoption.
+
+Do not add them back.
+
+The contracts whose behaviour changed carry new versions: `argument-draft-2`, `passage-review-2`
+and `scholarly-derived-coverage-4`.
+
+## Tests and the recorded Python answers
+
+The kernels were ported from a Python core that no longer exists. Many tests compare with its
+recorded answers (`test/oracle/*.json.gz`, through `src/core/oracle.ts`):
+
+- **Deliberate differences** are listed in `MIGRATIONS` in `oracle.ts` and applied to the recorded
+  answers before comparing: renames, removed fields, reworded errors. Add an entry when a kernel
+  changes on purpose; nothing else may differ.
+- **Trajectories that thread state** (passage review, the citation agent) cannot be migrated: a
+  changed state shape changes every later case's key. They run locally, and their rejections and
+  assertions are checked call by call.
+- **New cases cannot be recorded.** Write explicit assertions instead.
+
+Plugin tests (`src/plugin/*.test.ts`) drive the server with synthetic sources, including DOC, HWP
+and HWPX fixtures, and stubbed scholarly replies. No test reaches the network.
