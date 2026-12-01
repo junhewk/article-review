@@ -1,4 +1,4 @@
-/** Route a declared concern, not a second semantic review or a citation verdict. */
+/** Label a declared concern's owner; not a second semantic review or a citation verdict. */
 export const CITATION_OWNERSHIP = "section-citation-ownership-1";
 export const CONCERN_DOMAINS = ["study_or_argument", "citation_only", "uncertain"] as const;
 export const OWNERSHIP_INSTRUCTION = `Classify each candidate's concernDomain before saving it.
@@ -10,10 +10,10 @@ when both descriptions are in the manuscript and no external verification is nee
 the difference. Citation review owns those concerns, not a methodology consistency criterion.
 Use uncertain if the ownership cannot be separated. Split genuinely distinct concerns, but do
 not relabel a citation-only concern or add irrelevant study claims to evade ownership.
-The core retains citation_only and uncertain proposals as observations, not section questions.
-No citation task, lookup, approval or finding credit is created by this routing. A reviewer must
-separately choose the appropriate citation mode; format/basic checks do not verify source content.
-This is a model classification, not a host-verified semantic determination. No second review pass.`;
+citation_only and uncertain are shown as labels on the candidate; the reference checks are where
+a cited publication is examined. This label starts no citation check or lookup, and format/basic
+reference checks do not verify source content.
+This is a model classification, not a host-verified semantic determination.`;
 
 export function concernOwnership(domain: typeof CONCERN_DOMAINS[number]) {
   return { policy: CITATION_OWNERSHIP, domain,

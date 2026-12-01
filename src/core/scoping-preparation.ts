@@ -12,14 +12,14 @@ not anchor facts. Keep qualifications and conflicting accounts descriptive; do n
 author's statement into established truth. Use current-task read selection IDs, not packet ranges.
 coverageGaps names assigned blocks only; recorded context omissions belong in scopeLimits.
 The host checks source-range coverage before freezing, not relevance, meaning or completeness.
-No facts are filled in automatically. A rejected draft is not frozen; correct it within the same
-two-correction and task-request allowances. Once accepted, reconstruction cannot be amended or repeated.
-Non-applicable/unassessable units may finish without a question; no finding quota or new pass.`;
+No facts are filled in automatically. A rejected draft is not frozen; correct it and submit again.
+Once accepted, the reconstruction is fixed for this attempt; reopen the unit for a new one.
+Non-applicable/unassessable units may finish without a question; there is no finding quota.`;
 export const SCOPING_PREPARATION_INSTRUCTION = LEGACY_SCOPING_PREPARATION_INSTRUCTION
   + `\nThe facts array permits at most 24 model-authored entries for local facts plus bounded context.
 Group related facts when needed; each fact's selectionIds still permits at most 12 current handles.
 scopeLimits must be an array of strings; coverageGaps must be an array of objects, not strings.
-The larger fact-list capacity changes neither the context cap nor request/output/correction budgets.`;
+The larger fact-list capacity does not change the context cap.`;
 export const scopingPreparationInstruction = (p:unknown) => p === SCOPING_PREPARATION
   ? SCOPING_PREPARATION_INSTRUCTION : LEGACY_SCOPING_PREPARATION_INSTRUCTION;
 

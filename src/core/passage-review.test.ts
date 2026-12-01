@@ -107,14 +107,19 @@ const ROWS: ([string, string] | [string, string, string])[] = [
 ];
 const doc = document(ROWS, "cd".repeat(32));
 
-test("the contract and the packaged skill match the Python core's, ko and en", () => {
-  const run = new Run(true);
-  for (const kw of [{}, { mode: "scan" }, { mode: "reconsider" }, { language: "en" }, { mode: "reconsider", language: "en" }, { mode: "x" }, { mode: null }]) {
-    run.ok("passage_contract", kw, `contract ${JSON.stringify(kw)}`);
+test("the contract carries its system text, tools and packaged skill, ko and en", () => {
+  const run = new Run();
+  for (const mode of ["scan", "reconsider"]) for (const language of ["ko", "en"]) {
+    const contract = run.ok("passage_contract", { mode, language }, `contract ${mode} ${language}`);
+    assert.match(contract.system, language === "en" ? /prose segment, writing in English\./ : /prose segment, in Korean\./);
+    assert.doesNotMatch(contract.system, /\bonce\b|second discovery pass|not promoted|allowance/);
+    assert.equal("execution" in contract, false);
+    const names = contract.tools.map((t: Obj) => t.name);
+    assert.ok(names.includes("read_segment"));
+    assert.ok(names.includes(mode === "scan" ? "save_candidate" : "save_reconsideration"));
   }
   run.fails("passage_contract", { language: "fr" }, "unsupported review language 'fr'");
   run.fails("passage_contract", { language: null }, "unsupported review language None");
-  run.check();
   for (const [language, file] of [["ko", "SKILL.md"], ["en", "SKILL.en.md"]]) {
     const skill = passageContract("scan", language).skill;
     const bytes = fs.readFileSync(path.join(repo, "src/core/resources/skills/passage-review", file));

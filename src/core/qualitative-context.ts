@@ -1,4 +1,4 @@
-/** Source-only memory between fresh section sessions, never a second appraisal. */
+/** Source-only memory between section attempts, never a second appraisal. */
 import { cpLength, cpSlice } from "./compat/text.ts";
 
 type Obj = Record<string, any>;

@@ -10,9 +10,9 @@ aims, populations, units, measurement definitions/timepoints, analysis and scope
 the one reconstruction. They are not previous judgments or a second review of earlier sections.
 Only assigned selections can be new targets; context selections may ground comparisons.
 The packet's ranges alone grant no reading credit. Context can omit or truncate relevant text;
-record limitations and read more within the existing allowance when needed. coverageGaps names
-assigned-unit blocks only; context omissions belong in scopeLimits. No semantic verification,
-finding quota, automatic second pass, extra request or extra funding is conferred.`;
+record limitations and read more when needed. coverageGaps names
+assigned-unit blocks only; context omissions belong in scopeLimits. No semantic verification
+or finding quota is implied.`;
 export function quantitativeContext(document: Record<string, any>, attempts: Record<string, any>[], jobId: string, unit: Record<string, any>) {
   return reconstructedSourceContext(document, attempts, jobId, unit, QUANTITATIVE_CONTEXT);
 }
