@@ -1,0 +1,35 @@
+---
+name: reference-check
+description: Check a local manuscript's references (참고문헌 점검): bibliography format and consistency, citation-to-entry links, and bibliographic records at Crossref or OpenAlex. Use when the user asks to check, verify or look up the references or citations of a local paper or manuscript file.
+---
+
+# Reference check
+
+The articlereviewer tools parse the source's bibliography and check it in two layers.
+
+- **Format and consistency** (`references_check`): numbering, in-text citations without an entry,
+  entries never cited, duplicates and DOI syntax. No network request.
+- **Bibliographic records** (`references_lookup`): one HTTPS request to Crossref or OpenAlex, from
+  a URL the server builds from the saved entry (its DOI first, or its text with
+  `search_mode: "bibliography"`). The server reaches only fixed scholarly APIs, never a URL you or
+  the source supply.
+
+## Workflow
+
+1. `open_source` with the file's absolute path; keep `work_dir`.
+2. `references_check` with `work_dir`. Read `issues` and `entries` (each has a `referenceId`).
+3. For the entries worth checking, call `references_lookup`. Calling it again repeats the request,
+   for example after a network failure or with the other provider or search mode.
+4. When a candidate is clearly the cited work, `references_choose_identity` records it with a reason.
+5. `references_check` again refreshes `references/report.md` in the work folder.
+
+## Reading the results
+
+- `matching_record`: title and DOI (or author and year) match a record. This is not proof of the
+  cited source's content or that it supports the claim.
+- `metadata_difference`: a record was found but a field differs (author name, year).
+- `candidate_only`, `ambiguous`, `unresolved`, `not_checked`: no single matching record. A missing
+  or failed record is not proof that a reference is fabricated or does not exist.
+- Parsing may miss or merge entries; `boundaryUnverified` entries are provisional paragraphs.
+
+Lookups send bibliography text or DOIs to Crossref or OpenAlex.

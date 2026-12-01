@@ -1,5 +1,5 @@
 /** Separate deterministic format and bibliography-record checks. No model or network here.
- * Basic checks use only saved replies from the existing exact-URL-approved metadata path. */
+ * Basic checks use only saved replies from the exact metadata URLs built from the saved entries. */
 import { localReport, normalized } from "./references.ts";
 import { referenceStart, valid } from "./reference-review.ts";
 
@@ -59,7 +59,7 @@ export function citationChecks(document: Obj, supplied: Obj | null = null): Obj 
     basic: { scope: "bibliographic_records_only", modelCalls: 0, fulltextFetch: false, entries: basic,
       limits: ["A matching bibliographic record is not proof of source content or substantive citation support.",
         "Missing, failed, ambiguous and unindexed records are unresolved, not proof of a fabricated or nonexistent citation.",
-        "Each new metadata URL needs separate explicit approval; reading this report makes no lookup."] },
+        "Reading this report makes no lookup; each lookup is a separate request to the exact URL built from the entry."] },
     deep: { scope: "citation_content", experimental: true, requiresExplicitSelection: true,
       fulltextLimitations: "Experimental. Full-text retrieval has limitations: access restrictions, missing/indexed versions, unavailable PDFs and unreadable content can prevent a comparison. Missing text is not contradiction." },
   };

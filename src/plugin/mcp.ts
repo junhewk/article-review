@@ -1,7 +1,8 @@
 /**
  * The plugin's MCP server over stdio (newline-delimited JSON-RPC), bundled with the kernels into
  * server/articlereviewer-mcp.mjs by scripts/build.mts. pdf.js's data files and the review skills'
- * texts ship beside the bundle. No model is called.
+ * texts ship beside the bundle. No model is called; the only network use is the reference checks' fixed
+ * scholarly APIs (network.ts).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -11,6 +12,7 @@ import { configureResources } from "../core/assets.ts";
 import { setPdfjsDataRoot } from "../core/pdf.ts";
 import { ToolError, message } from "./common.ts";
 import { SERVER_NAME, SERVER_VERSION, Server } from "./server.ts";
+import { restrictNetwork } from "./network.ts";
 
 const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS = "Source-linked reading of a local scholarly article. Start with open_source, then use a module's tools "
@@ -52,6 +54,7 @@ export async function handle(server: Server, request: Message): Promise<object |
 
 function main() {
   useBundledData(path.dirname(fileURLToPath(import.meta.url)));
+  restrictNetwork();
   const server = new Server();
   const lines = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
   let pending = Promise.resolve();

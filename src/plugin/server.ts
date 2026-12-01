@@ -2,6 +2,7 @@
 import { ToolError, type Module, type Obj, type Tool } from "./common.ts";
 import { Workspace } from "./workspace.ts";
 import { ArgumentModule } from "./argument.ts";
+import { ReferencesModule } from "./references.ts";
 
 export const SERVER_NAME = "articlereviewer";
 export const SERVER_VERSION = "0.1.0";
@@ -14,7 +15,7 @@ export class Server {
 
   constructor(options: { cwd?: string; clock?: () => string } = {}) {
     this.workspace = new Workspace(options);
-    this.modules = [this.workspace, new ArgumentModule(this.workspace)];
+    this.modules = [this.workspace, new ArgumentModule(this.workspace), new ReferencesModule(this.workspace)];
     for (const module of this.modules) for (const tool of module.tools()) {
       if (this.routes.has(tool.name)) throw new Error(`duplicate tool ${tool.name}`);
       this.routes.set(tool.name, module);
