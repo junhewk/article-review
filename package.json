@@ -12,7 +12,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test --test-concurrency=4 \"src/**/*.test.ts\"",
-    "build": "node --import tsx scripts/plugin/build-argument-draft.mts"
+    "build": "node --import tsx scripts/build.mts"
   },
   "dependencies": {
     "cfb": "1.2.2",
