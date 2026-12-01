@@ -7,7 +7,7 @@ source text.
 
 | Module | Skill | What it produces |
 | --- | --- | --- |
-| Argument draft | `argument-draft` | A draft of the main argument: propositions, joint connections, conditions, attached examples and objections. Includes an HTML reader with a diagram, Mermaid and JSON. |
+| Argument draft | `argument-draft` | A draft of the main argument: propositions, joint connections, conditions, attached examples and objections. Shows a one-line-per-proposition summary in the conversation; the full draft goes to `draft.md` and JSON. |
 | Section review | `section-review` | Unit-by-unit questions about local inconsistency, shifts of concept or scope, unlicensed inference and consequential ambiguity. |
 | Methodology review | `methodology-review` | A source-bound reconstruction of each unit's methods, then concerns under one study profile (quantitative, qualitative, systematic, scoping, narrative). |
 | Reference check | `reference-check` | Bibliography format and consistency, plus Crossref/OpenAlex record lookups. |
@@ -49,7 +49,7 @@ Every module writes there:
 ```text
 paper.pdf.articlereviewer/
   source.json                  path, hash, format
-  argument/draft-N/            draft.html, draft.mmd, backbone.txt, backbone.json, session.json
+  argument/draft-N/            draft.md, backbone.json, session.json
   section/                     report.md, state.json
   methodology/<profile>/       report.md, state.json
   references/                  report.md, report.json, state.json

@@ -1,13 +1,13 @@
 ---
 name: argument-draft
-description: Draft a source-linked reconstruction of a paper's main argument (논증 재구성 초안, 논증도) with a diagram. Use when the user asks to diagram, map, outline or reconstruct the argument or reasoning of a local paper, article or manuscript file (PDF, DOCX, XLSX, Markdown, text, DOC, HWP, HWPX).
+description: Draft a source-linked reconstruction of a paper's main argument (논증 재구성 초안, 논증도) in premise-conclusion form. Use when the user asks to diagram, map, outline or reconstruct the argument or reasoning of a local paper, article or manuscript file (PDF, DOCX, XLSX, Markdown, text, DOC, HWP, HWPX).
 ---
 
 # Argument draft
 
 The articlereviewer tools read a local source through bounded windows and save a draft of the
-author's main argument: full propositions, joint connections, conditions, qualifications and
-attached examples or objections, each tied to exact source passages. The server resolves every
+author's main argument in premise-conclusion form: one-line propositions, joint connections,
+conditions, qualifications and named examples or objections, each tied to exact source passages. The server resolves every
 quotation from the selectors it issued and checks IDs, links and capacities. It does not judge
 whether the reconstruction is right.
 
@@ -19,8 +19,11 @@ whether the reconstruction is right.
 3. Call `draft_outline` with `after: null` (follow `nextCursor` if present).
 4. Read with `draft_read_group`: `after: null`, then each `nextCursor` exactly as given. Reading
    the whole paper usually gives the best draft; `draft_reading_status` shows what is unread.
-5. Call `draft_submit` with the whole draft. Use only `selectionIds` that `draft_read_group`
-   issued in this draft. Steps, connections and supporting material have capacities (16/32/32).
+5. Call `draft_submit` with the whole draft. Write the problem and every premise and conclusion
+   as one line (a single sentence, at most 120 characters; 240 in English) and give each
+   supporting material a short `title`; details go in conditions, qualifications or the
+   material's `summary`. Use only `selectionIds` that `draft_read_group` issued in this draft.
+   Steps, connections and supporting material have capacities (16/32/32).
 6. If a call is rejected, its `error` says what to fix; fix it and call again. Nothing ends the
    draft. Submitting again replaces the saved files.
 7. If the source cannot support a usable draft, `draft_finish_incomplete` records why.
@@ -30,13 +33,14 @@ this skill keeps that reading out of the main conversation.
 
 ## Outputs
 
-`draft_submit` returns `outputs`:
+`draft_submit` returns `summary`: one numbered line per premise, conclusion and named thought
+experiment, analogy, objection or reply, premises first. A conclusion is marked `∴` with the lines it rests on
+(`← 1, 2, 4`). Show `summary` to the user exactly as returned (it is plain text that also reads as
+markdown) and do not expand it in the conversation. Point to the full draft instead:
 
-- `draft.html`: a reader page with the problem, limits, a diagram linked to numbered steps, joint
-  connections, conditions, attached material and the exact source passages. It notes when the
-  draft was made from partial reading. Offer to open it (`open` on macOS, `xdg-open` on Linux).
-- `draft.mmd`: a Mermaid flowchart of the same steps and connections.
-- `backbone.txt` (plain text) and `backbone.json` (the full record).
+- `draft.md`: the same lines with each conclusion's derivation, conditions, qualifications,
+  attached material, exact source passages, limits and scope.
+- `backbone.json`: the full record.
 
 Drafts live in `<work_dir>/argument/draft-N/`; a new `draft_start` makes another.
 

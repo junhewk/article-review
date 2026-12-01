@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { ToolError, schemaProblem } from "./common.ts";
 import { Server } from "./server.ts";
 import { handle } from "./mcp.ts";
-import { diagramRanks, draftHtml, draftMermaid, wrapText } from "./argument-render.ts";
+import { argumentLines, draftMarkdown, screenSummary } from "./argument-summary.ts";
 import { docFixture, docFootnotes, docParagraphs, hwpFixture, hwpxFixture } from "../../test/support/document-fixtures.ts";
 
 const SOURCE = [
@@ -52,7 +52,7 @@ function draft(ids: string[], statement = "Synthetic substantive claim") {
     connections: [{ id: "joint", from: ["N", "P"], to: "C", kind: "support", explanation: "Joint substantive reasons",
       inference: { kind: "rule_application", ruleId: "N", bindings: [{ conditionIndex: 0, groundIds: ["P"] }] },
       attribution: "author_stated", selectionIds: [third] }],
-    supportingMaterial: [{ id: "reply", kind: "reply", summary: "The author's reply retains a limitation", targetStepIds: ["C"], selectionIds: [third] }],
+    supportingMaterial: [{ id: "reply", kind: "reply", title: "Reply on the limitation", summary: "The author's reply retains a limitation", targetStepIds: ["C"], selectionIds: [third] }],
     mainConclusionId: "C", scope: "Main synthetic reasoning only", limits: "Not semantic verification" };
 }
 
@@ -99,20 +99,24 @@ test("a draft reads the source through the core, saves readable views and can be
   assert.equal((await server.call("draft_reading_status", { draft_dir: start.draft_dir })).complete, true);
   const saved = await server.call("draft_submit", { draft_dir: start.draft_dir, ...draft(ids) });
   assert.equal(saved.status, "complete");
-  assert.equal(saved.reviewStatus, "unreviewed_draft");
   const backbone = JSON.parse(fs.readFileSync(saved.outputs.json, "utf8"));
-  assert.equal(backbone.version, "argument-draft-2");
+  assert.equal(backbone.version, "argument-draft-3");
   assert.equal(backbone.coverage.complete, true);
   assert.equal(backbone.steps[0].evidence[0].quote.length > 0, true, "the core resolves exact passages");
-  assert.match(fs.readFileSync(saved.outputs.text, "utf8"), /^Argument reconstruction draft/);
-  const html = fs.readFileSync(saved.outputs.html, "utf8");
-  assert.match(html, /<svg class="diagram"/);
-  assert.equal(/<script|https?:\/\//.test(html), false, "the page is static and loads nothing");
-  assert.match(fs.readFileSync(saved.outputs.mermaid, "utf8"), /^flowchart TD\n/);
+  assert.deepEqual(Object.keys(saved.outputs).sort(), ["json", "markdown"]);
+  assert.match(saved.summary, /^\*\*Argument reconstruction draft\*\* \(unreviewed\)\n\nProblem: Which safety measure/);
+  assert.match(saved.summary, /\n\d+\. ∴ Synthetic substantive claim C \[conclusion\] ← 1, 2\n/);
+  assert.match(saved.summary, /\n\d+\. \(Reply\) Reply on the limitation\n/);
+  assert.ok(saved.summary.endsWith(saved.outputs.markdown));
+  const markdown = fs.readFileSync(saved.outputs.markdown, "utf8");
+  assert.match(markdown, /^# Argument reconstruction draft \(unreviewed\): paper\.md/);
+  assert.match(markdown, /- Condition: The outcome can be prevented ← 1/);
+  assert.match(markdown, /\n   > Public synthetic safety example/);
   for (const output of Object.values<string>(saved.outputs)) assert.equal(fs.statSync(output).mode & 0o077, 0);
   const again = await server.call("draft_submit", { draft_dir: start.draft_dir, ...draft(ids, "Revised claim") });
   assert.equal(again.submission, 2);
-  assert.match(fs.readFileSync(saved.outputs.html, "utf8"), /Revised claim/);
+  assert.match(fs.readFileSync(saved.outputs.markdown, "utf8"), /Revised claim/);
+  assert.match(again.summary, /Revised claim/);
   // A second draft of the same source gets its own folder.
   const second = await server.call("draft_start", { work_dir: path.dirname(path.dirname(start.draft_dir)) });
   assert.match(second.draft_dir, /argument\/draft-2$/);
@@ -140,7 +144,7 @@ test("a draft from partial reading is saved and says so", async t => {
   await server.call("draft_read_group", { draft_dir: start.draft_dir, groupId: outline.groups[0].id, after: null });
   const saved = await server.call("draft_submit", { draft_dir: start.draft_dir, ...draft(selections(start.draft_dir)) });
   assert.equal(saved.coverage.complete, false);
-  assert.match(fs.readFileSync(saved.outputs.html, "utf8"), /Drafted from partial reading/);
+  assert.match(saved.summary, /\d+ of \d+ source groups not read/);
 });
 
 test("an unknown selector saves nothing; a changed source is reported", async t => {
@@ -160,28 +164,37 @@ test("finish_incomplete records limits", async t => {
   const start = await started(server, file);
   const saved = await server.call("draft_finish_incomplete", { draft_dir: start.draft_dir, scope: "Only the title was delivered", limits: "Source delivery stopped" });
   assert.equal(saved.status, "incomplete");
-  assert.match(fs.readFileSync(saved.outputs.html, "utf8"), /Reconstruction incomplete/);
+  assert.match(saved.summary, /^Reconstruction incomplete: Source delivery stopped/);
+  assert.match(fs.readFileSync(saved.outputs.markdown, "utf8"), /^# Reconstruction incomplete/);
 });
 
-test("views escape model text and keep joint premises and cycles visible", () => {
-  const result = { status: "complete", problem: { statement: "<problem>", evidence: [] }, scope: "s", limits: "l",
-    steps: [{ id: "a", role: "premise", claimType: "factual", statement: "<script>alert(1)</script> \"quoted\"", attribution: "model_inferred", conditions: [], qualifications: [], evidence: [] },
-      { id: "b", role: "premise", claimType: "factual", statement: "두 번째 전제", attribution: "source_grounded", conditions: [], qualifications: [], evidence: [] },
-      { id: "c", role: "main_conclusion", claimType: "normative", statement: "결론", attribution: "source_grounded", conditions: [], qualifications: [], evidence: [] }],
-    connections: [{ id: "e", from: ["a", "b"], to: "c", kind: "support", explanation: "joint", inference: { kind: "reasoning", ruleId: null, bindings: [] }, attribution: "model_reconstructed", evidence: [] }],
-    supportingMaterial: [] };
-  const html = draftHtml(result, { language: "ko", sourceName: "x.pdf", sourceSha256: "0".repeat(64), generated: "now" });
-  assert.equal(html.includes("<script>"), false);
-  assert.match(html, /&lt;script&gt;/);
-  assert.match(html, /class="join"/);
-  const mermaid = draftMermaid(result, "ko");
-  assert.match(mermaid, /S1 --- J1\n  S2 --- J1\n  J1 -->/);
-  assert.match(mermaid, /#quot;quoted#quot;/);
-  assert.equal(mermaid.includes("<script>"), false);
-  const ranks = diagramRanks(result.steps, [...result.connections, { from: ["c"], to: "a" }]);
-  assert.equal(ranks.get("a"), ranks.get("c"), "a cycle shares a row instead of looping forever");
-  assert.deepEqual(wrapText("가나다라마바", 6, 5), ["가나다", "라마바"]);
-  assert.deepEqual(wrapText("one two three four", 7, 2), ["one two", "three…"]);
+test("the summary lists one line per item, premises before what they support, named material beside its target", () => {
+  const step = (id: string, role: string, statement: string, more: object = {}) => ({ id, role, claimType: "factual", statement, attribution: "source_grounded",
+    conditions: [], qualifications: [], evidence: [], ...more });
+  const link = (id: string, from: string[], to: string, more: object = {}) => ({ id, from, to, kind: "support", explanation: `why ${id}`,
+    inference: { kind: "reasoning", ruleId: null, bindings: [] }, attribution: "author_stated", evidence: [], ...more });
+  const result = { status: "complete", problem: { statement: "무엇을 해야 하는가?", evidence: [] }, scope: "s", limits: "l", mainConclusionId: "c",
+    // The draft lists the conclusion first; the summary still puts premises before it.
+    steps: [step("c", "main_conclusion", "결론이다"), step("m", "intermediate_conclusion", "소결이다"), step("a", "premise", "첫 전제다", { claimType: "evaluative" }),
+      step("b", "premise", "보충 전제다", { attribution: "model_inferred" }), step("x", "intermediate_conclusion", "함축이다")],
+    connections: [link("l1", ["a"], "m"), link("l2", ["m", "b"], "c", { attribution: "model_reconstructed" }),
+      link("l3", ["c"], "x", { inference: { kind: "implication", ruleId: null, bindings: [] } })],
+    supportingMaterial: [{ id: "t", kind: "thought_experiment", title: "구명보트 사고 실험", summary: "긴 설명", targetStepIds: ["a"], evidence: [] },
+      { id: "r", kind: "reply", title: "비용 반론에 대한 응답", summary: "긴 응답", targetStepIds: ["c"], evidence: [] },
+      { id: "d", kind: "definition", title: "정의", summary: "파일에만", targetStepIds: ["a"], evidence: [] }] };
+  const summary = screenSummary(result, "ko", "/tmp/draft.md");
+  assert.equal(summary, [
+    "**논증 재구성 초안** (검토 전)", "", "문제: 무엇을 해야 하는가?", "",
+    "1. 첫 전제다 [가치 평가]", "2. (사고 실험) 구명보트 사고 실험", "3. ∴ 소결이다 [소결] ← 1",
+    "4. 보충 전제다 [사실 · 보충]", "5. (응답) 비용 반론에 대한 응답", "6. ∴ 결론이다 [결론] ← 3, 4 (모델 재구성)",
+    "7. ∴ 함축이다 [함축] ← 6", "", "전체(조건, 연결 설명, 반론과 응답, 원문 구절, 한계): /tmp/draft.md"].join("\n"));
+  assert.equal(argumentLines(result).length, 7);
+  const markdown = draftMarkdown(result, { language: "ko", sourceName: "x.pdf", sourceSha256: "0".repeat(64), generated: "now" });
+  assert.match(markdown, /## 그 밖의 첨부 자료\n\n- \(정의\) 정의 → 1: 파일에만/);
+  assert.match(markdown, /도출 3, 4 \(모델 재구성\): why l2/);
+  // A cycle does not loop forever; the draft's own order is kept.
+  const cyclic = { ...result, connections: [...result.connections, link("l4", ["c"], "a")] };
+  assert.equal(argumentLines(cyclic).length, 7);
 });
 
 test("the schema check names the failing path", () => {

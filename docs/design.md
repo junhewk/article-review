@@ -39,7 +39,7 @@ Removed, because they policed how the tools are used:
 
 Do not add them back.
 
-The contracts whose behaviour changed carry new versions: `argument-draft-2`, `passage-review-2`
+The contracts whose behaviour changed carry new versions: `argument-draft-3` (one-line propositions, titled material), `passage-review-2`
 and `scholarly-derived-coverage-4`.
 
 ## Tests and the recorded Python answers

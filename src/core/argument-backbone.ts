@@ -6,7 +6,7 @@ import { sourceReadingGroups, readingDirectory, readSourceGroup, resolveSourceSe
   startSourceReading, contiguousSourcePassages, validateArgumentEvidence, type SourceReadingState } from "./source-reading.ts";
 
 type Obj = Record<string, any>;
-export const BACKBONE_VERSION = "argument-draft-2";
+export const BACKBONE_VERSION = "argument-draft-3";
 /** Capacities of one draft's records (schema limits, not quotas). */
 export const BACKBONE_LIMITS = { steps: 16, connections: 32, supportingMaterial: 32 } as const;
 const text = (maxLength: number) => ({ type: "string", minLength: 1, maxLength });
@@ -15,9 +15,14 @@ const array = (items: Obj, maxItems: number) => ({ type: "array", items, maxItem
 const object = (properties: Obj) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 const choice = (...values: string[]) => ({ type: "string", enum: values });
 const selectors = array(ident, 12);
+/** One line: a single sentence; English gets twice the room (roomy). */
+export const LINE_LENGTH = 120;
+const line = (description: string) => ({ ...text(LINE_LENGTH), description });
+const LINE = "One line: a single sentence of at most 120 characters (240 in English), no line breaks. "
+  + "Put examples, details and evidence in conditions, qualifications or supportingMaterial, not here.";
 const step = object({ id: ident, role: choice("premise", "intermediate_conclusion", "main_conclusion"),
   claimType: choice("evaluative", "normative", "factual", "comparative", "conceptual", "other"),
-  statement: text(2000), attribution: choice("source_grounded", "model_inferred"),
+  statement: line(LINE), attribution: choice("source_grounded", "model_inferred"),
   conditions: array(text(1000), 12), qualifications: array(text(1000), 12), selectionIds: selectors });
 const inference = object({ kind: choice("reasoning", "rule_application", "implication"),
   ruleId: { type: ["string", "null"], minLength: 1, maxLength: 80 },
@@ -28,8 +33,9 @@ const connection = object({ id: ident, from: array(ident, BACKBONE_LIMITS.steps)
   inference, attribution: choice("author_stated", "model_reconstructed", "uncertain"), selectionIds: selectors });
 const material = object({ id: ident,
   kind: choice("example", "analogy", "thought_experiment", "definition", "objection", "reply", "qualification", "context"),
+  title: { ...text(60), description: "A name of a few words, such as 'Lifeboat thought experiment' or 'Reply to the cost objection'." },
   summary: text(3000), targetStepIds: array(ident, BACKBONE_LIMITS.steps), selectionIds: selectors });
-const submission = object({ problem: object({ statement: text(3000), selectionIds: selectors }),
+const submission = object({ problem: object({ statement: line("The question the paper answers, as one line: a single sentence, no line breaks."), selectionIds: selectors }),
   steps: array(step, BACKBONE_LIMITS.steps), connections: array(connection, BACKBONE_LIMITS.connections),
   supportingMaterial: array(material, BACKBONE_LIMITS.supportingMaterial), mainConclusionId: ident,
   scope: text(4000), limits: text(4000) });
@@ -90,11 +96,16 @@ from list must contain the rule and all those grounds. State what can be done, a
 or which options differ when these facts are needed; a rule and its defenses do not supply them.
 Do not replace an application conclusion with another statement that the principle is established.
 Do not turn every fact, definition, illustration, paragraph or local conclusion into a separate step.
-Keep full propositions readable in reasoning order. Use one main conclusion and intermediate
+Write the problem and every premise and conclusion as ONE LINE: a single plain sentence of at most
+120 characters (240 in English), like a standard-form reconstruction. Detail belongs in conditions,
+qualifications or supportingMaterial. A good draft usually has about 8 to 15 steps in reasoning order.
+Use one main conclusion and intermediate
 conclusions where a real inferential transition needs them. Each connection lists ALL premises
 used jointly; separate connections remain separate. The bounds are capacities, not quotas.
 Attach examples, analogies, thought experiments, definitions, objections, replies and contextual
-detail as supportingMaterial linked to the steps they bear on. Explain their role in the summary;
+detail as supportingMaterial linked to the steps they bear on. Give each a title of a few words
+(thought experiments, analogies, objections and replies are shown by title as one line beside
+those steps; attach the ones the argument relies on, not every illustration) and explain its role in the summary;
 do not silently discard a relevant objection. Defenses against objections normally belong there,
 not as successive main conclusions. Necessary substantive premises remain in the main chain.
 The main claim may have later implications: mark their connections implication. Never reverse an
@@ -137,6 +148,9 @@ export function validateBackbone(document: Obj, result: Obj): void {
   const main = steps.filter(s => s.role === "main_conclusion");
   if (main.length !== 1 || main[0].id !== result.mainConclusionId || steps.length < 2)
     throw new CorrectableToolInput("Choose one main conclusion and at least one substantive reasoning step");
+  const broken = [["problem", result.problem.statement], ...steps.map(s => [`step ${s.id}`, s.statement]),
+    ...materials.map(m => [`supportingMaterial ${m.id} title`, m.title])].find(([, value]) => /[\r\n]/.test(value));
+  if (broken) throw new CorrectableToolInput(`Write the ${broken[0]} as one line, without line breaks`);
   const byId = new Map(steps.map(s => [s.id, s]));
   const checkEvidence = (record: Obj, required: boolean) => {
     validateArgumentEvidence(document, record.evidence);

@@ -33,8 +33,8 @@ function payload(state: ReturnType<typeof prepared>) {
       attribution: "model_reconstructed", selectionIds: [] }, { id: "apply", from: ["I"], to: "C", kind: "dependency",
       inference: { kind: "reasoning", ruleId: null, bindings: [] },
       explanation: "A conditional application", attribution: "author_stated", selectionIds: selection("c") }],
-    supportingMaterial: [{ id: "example", kind: "thought_experiment", summary: "An illustration of the policy, not another premise chain",
-      targetStepIds: ["N"], selectionIds: selection("b") }, { id: "reply", kind: "reply", summary: "The author's reply retains a limitation",
+    supportingMaterial: [{ id: "example", kind: "thought_experiment", title: "Synthetic illustration", summary: "An illustration of the policy, not another premise chain",
+      targetStepIds: ["N"], selectionIds: selection("b") }, { id: "reply", kind: "reply", title: "Reply on the limitation", summary: "The author's reply retains a limitation",
       targetStepIds: ["C"], selectionIds: selection("c") }], mainConclusionId: "C", scope: "Main synthetic reasoning only", limits: "Not semantic verification" };
 }
 
@@ -164,4 +164,22 @@ test("an explicit incomplete ending preserves scope and receipts without inventi
   assert.equal(done.done, true); assert.equal(done.state.status, "incomplete");
   assert.equal(done.result.coverage.complete, false); assert.equal(done.result.steps, undefined);
   assert.equal(state.status, "reading");
+});
+
+test("every proposition is one line: a line break is a correctable rejection, an overlong one a schema rejection", () => {
+  const state = prepared();
+  for (const change of [(p: any) => { p.steps[0].statement = "First line\nsecond line"; }, (p: any) => { p.problem.statement = "A\rB"; },
+    (p: any) => { p.supportingMaterial[0].title = "Two\nlines"; }]) {
+    const p = payload(state); change(p);
+    assert.throws(() => backboneTool(doc, state, "submit_backbone", p, "en"), (e: any) => e.name === "CorrectableToolInput" && /one line/.test(e.message));
+  }
+  const long = payload(state); long.steps[0].statement = "x".repeat(241);
+  assert.throws(() => backboneTool(doc, state, "submit_backbone", long, "en"));
+  const fits = payload(state); fits.steps[0].statement = "x".repeat(240);
+  assert.equal(backboneTool(doc, state, "submit_backbone", fits, "en").result.status, "complete");
+  const ko = payload(state); ko.steps[0].statement = "가".repeat(121);
+  assert.throws(() => backboneTool(doc, state, "submit_backbone", ko, "ko"));
+  const schema = backboneContract("en").tools.find(t => t.name === "submit_backbone")!.parameters as any;
+  assert.match(schema.properties.steps.items.properties.statement.description, /One line/);
+  assert.equal(schema.properties.supportingMaterial.items.required.includes("title"), true);
 });

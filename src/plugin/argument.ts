@@ -1,7 +1,7 @@
 /**
  * Argument draft: the core kernel (src/core/argument-backbone.ts) driven by whichever agent calls
- * the plugin's tools. Each draft lives in <work_dir>/argument/draft-N/ with its state and readable
- * views. Outputs are checked for validity (schemas, issued selectors, links, an unchanged source);
+ * the plugin's tools. Each draft lives in <work_dir>/argument/draft-N/: its state, backbone.json and
+ * draft.md. draft_submit returns a short one-line-per-item summary for the conversation. Outputs are checked for validity (schemas, issued selectors, links, an unchanged source);
  * how the agent works is not limited: a rejected call is reported and the draft goes on, and a
  * later submission replaces the saved views. No model is called and no network request is made.
  */
@@ -9,8 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { backboneContract, backboneStart, backboneTool, BACKBONE_LIMITS, BACKBONE_VERSION, type BackboneState } from "../core/argument-backbone.ts";
-import { backboneText } from "../backbone-text.ts";
-import { draftHtml, draftMermaid, type Language } from "./argument-render.ts";
+import { draftMarkdown, screenSummary, type Language } from "./argument-summary.ts";
 import { DIR, LANGUAGE, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -122,22 +121,20 @@ export class ArgumentModule implements Module {
     session.outputs = outputs; session.status = result.status === "complete" ? "complete" : "incomplete";
     session.submissions++; session.saved = this.workspace.clock();
     this.save(dir, session);
-    return { status: session.status, submission: session.submissions, reviewStatus: result.reviewStatus ?? null,
+    return { status: session.status, submission: session.submissions,
+      summary: screenSummary(result, session.language, outputs.markdown),
+      show: "Show `summary` to the user exactly as written, one line per item; do not rewrite or expand it. Point to outputs.markdown for the full draft.",
       outputs, coverage: result.coverage ?? null,
-      note: "Saved. The draft is provisional and unreviewed. Submitting again replaces these files.",
-      ...(result.status === "complete" ? { steps: result.steps.length, connections: result.connections.length,
-        supportingMaterial: result.supportingMaterial.length } : {}) };
+      note: "Saved. The draft is provisional and unreviewed. Submitting again replaces these files." };
   }
 
   private async write(dir: string, session: DraftSession, result: Obj): Promise<Record<string, string>> {
     const { source } = await this.workspace.load(session.workDir);
-    const files = { json: path.join(dir, "backbone.json"), text: path.join(dir, "backbone.txt"),
-      html: path.join(dir, "draft.html"), mermaid: path.join(dir, "draft.mmd") };
+    const files = { markdown: path.join(dir, "draft.md"), json: path.join(dir, "backbone.json") };
     writeJson(files.json, result);
-    writePrivate(files.text, backboneText(result, session.language));
-    writePrivate(files.html, draftHtml(result, { language: session.language, sourceName: source.name,
+    writePrivate(files.markdown, draftMarkdown(result, { language: session.language, sourceName: source.name,
       sourceSha256: source.sha256, generated: this.workspace.clock() }));
-    writePrivate(files.mermaid, draftMermaid(result, session.language));
     return files;
   }
+
 }
