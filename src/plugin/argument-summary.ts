@@ -156,8 +156,8 @@ export function draftMarkdown(result: Obj, options: { language: Language; source
     out.push(...passages(step).map(indent));
     for (const kind of ARGUED) for (const m of (argued.get(step.id) ?? []).filter(m => m.kind === kind)) {
       const also = m.targetStepIds.length > 1 ? ` (→ ${m.targetStepIds.map((id: string) => at.get(id)).sort((a: number, b: number) => a - b).join(", ")})` : "";
-      out.push(indent(`- ${t.kinds[m.kind]}: ${flat(m.title ?? "")}${also}: ${flat(m.summary)}`));
-      out.push(...passages(m).map(text => indent(indent(text))));
+      out.push(indent(`- ${t.kinds[m.kind]}: ${flat(m.title ?? "")}${also}`), indent(`  ${flat(m.summary)}`));
+      out.push(...passages(m).map(text => indent(`  ${text}`)));
     }
   }
   const rest = result.supportingMaterial.filter((m: Obj) => !LISTED.has(m.kind) && !ARGUED.includes(m.kind));
