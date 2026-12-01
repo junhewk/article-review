@@ -770,7 +770,8 @@ export function sourceResult(req: unknown, body: unknown, c: unknown): Obj {
         url: or(pget(r, "url_for_pdf"), pget(r, "url")),
         version: pget(r, "version"),
         license: pget(r, "license"),
-        access: "external_location_requires_approval",
+        // The server never fetches these; the user may download one and attach it.
+        access: "external_location_not_fetched",
       })),
       isOA: item(p, "is_oa"),
     };

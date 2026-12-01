@@ -1,0 +1,52 @@
+---
+name: citation-check
+description: Check whether a local manuscript's claims match the works they cite (인용 내용 대조): link exact citing claims to references, find the cited works' records and sources at fixed scholarly APIs, and compare each claim's components with passages actually read. Experimental. Use when the user asks whether citations support or misrepresent their sources.
+---
+
+# Citation-content check (experimental)
+
+The articlereviewer tools run the citation check in three stages, which you drive. In each stage the
+task's contract and the packaged `reference-review` skill govern the tools.
+
+1. **Index.** Read the manuscript and link each exact citing claim to its bibliography entries
+   (`propose_reference_link`), then `finish_reference_task`. Every recognized citation block needs
+   a submitted link, or a stated reason why not.
+2. **Prepare** (one link at a time). Resolve each cited work's record and sources. When a tool
+   reserves a lookup, the server makes that one request to a fixed scholarly API (Crossref, PubMed
+   and PMC, Europe PMC, OpenAlex, DataCite, arXiv, bioRxiv/medRxiv, Unpaywall) and returns what it
+   found. Follow `acquisition.nextActions` until none remain, then `finish_reference_preparation`.
+3. **Assess.** Freeze the claim's components from the manuscript, read the cited source, and save
+   one comparison per component (`save_reference_assessment`). A question is optional and only for
+   a concrete doubt.
+
+## Workflow
+
+1. `open_source`, then `citations_start` with `work_dir` and `language`. Keep `citations_dir`.
+2. `citations_status` shows the links, what is prepared or assessed, any open checkpoint, and a
+   suggested next step.
+3. `citations_task` opens a stage (`index`, or `prepare`/`assess` with `link_id`). It returns
+   `task_id`, the contract, the skill and the packet. Call the task's tools with `citations_step`.
+4. **Checkpoints.** When identity is unclear or no full text could be obtained, the job waits. Ask
+   the user, then answer with `citations_checkpoint`:
+   - `choose_identity` with a `candidate_id`;
+   - `attach_pdf` with a `reference_id` and the absolute path of a PDF the user supplies;
+   - `use_available` to compare with the sources at hand (for example the abstract);
+   - `defer` or `stop`.
+
+   Each answer needs a reason.
+5. `citations_leave_unchecked` skips a link with a reason. `citations_finish` closes the job.
+
+`citations/report.md` in the work folder shows each link's claim, references and comparison.
+
+## Reading the results
+
+- Comparisons rest only on passages actually read. Missing, unobtained or abstract-only text is not
+  a contradiction.
+- `verdict` per component (`supported`, `partial`, `contradicted`, `unresolved`) is a model
+  judgment.
+- A question that depends on the model's own reading of an ambiguous manuscript passage is
+  labelled "rests on a model-resolved manuscript meaning".
+- Open-access locations returned by Unpaywall are listed but never fetched by the server.
+
+Lookups send bibliography details and identifiers to those APIs. The manuscript text goes to the
+model running this agent.

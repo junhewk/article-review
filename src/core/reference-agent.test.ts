@@ -287,7 +287,7 @@ test("agent_fetch sends the reserved fixed request once, through the stubbed tra
   const oa = await run.ok("agent_fetch", { document: agent.doc, state: agent.state, lookup_id: next.request.id }, "unpaywall with an email",
     { httpx: { [unpaywall + "?email=reviewer%40example.org"]: { json: { doi: "10.1234/test-one", is_oa: true, oa_locations: [{ url_for_pdf: "https://publisher.invalid/full.pdf", version: "submittedVersion" }] } } }, env: { UNPAYWALL_EMAIL: "reviewer@example.org" } });
   await agent.lookup(next.request.id, oa, "OA locations");
-  assert.equal(last(agent.state!.lookups).locations[0].access, "external_location_requires_approval");
+  assert.equal(last(agent.state!.lookups).locations[0].access, "external_location_not_fetched");
   await agent.ok(task, "get_reference_sources", { candidateId: cid }, "sources listed with locations");
   run.check();
 });
