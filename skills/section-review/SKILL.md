@@ -1,0 +1,40 @@
+---
+name: section-review
+description: Review a local manuscript's prose unit by unit (구간별 검토) for local inconsistencies, shifts of concept, actor or scope, unlicensed local inferences and consequential ambiguity, with every finding tied to source passages. Use when the user asks for a section, prose, consistency or close-reading review of a local paper or manuscript file.
+---
+
+# Section review
+
+The articlereviewer tools split the source's prose into units (up to about 6,000 characters,
+headings respected; references, tables and figures left out) and give each opened unit a contract:
+system text, a packaged skill, tools and task-local selectors. Every finding saved is a candidate
+question tied to exact passages, shown with the model's own labels.
+
+## Workflow
+
+1. `open_source` with the file's absolute path; keep `work_dir`.
+2. `section_start` with `work_dir` and `language` (`ko` or `en`). It returns `review_dir` and the
+   units.
+3. For each unit you want reviewed, in any order:
+   - `review_open_unit` returns `attempt_id`, `contract` (system text and tool schemas), `skill`
+     and `packet`. Follow the contract's system text and the skill for this unit.
+   - Call the unit's tools through `review_step` (`tool`, `params`): `read_segment` first, then
+     `read_passages`, `search_source` or `document_outline` for context, `save_candidate` for each
+     concrete issue, `link_candidate` for recurrence or an author's answer, and `finish_segment`.
+   - A rejected step says what to fix; fix it and call again.
+4. Open a unit again for a fresh attempt; earlier attempts and their findings stay.
+5. `review_finish` closes the traversal: `complete` when every unit has a completed attempt,
+   otherwise `stopped`. `section_start` later starts a new traversal over all units.
+
+Each unit works best in its own context. In Claude Code, a subagent per unit, given `review_dir`,
+the unit id and this skill, keeps one unit's reading from shaping another.
+
+## Results
+
+`<work_dir>/section/report.md` lists the candidates by unit: question, reason, why it matters, the
+strongest author answer, the target and evidence passages, and labels (`support`,
+`authorAnswerStatus`, ownership, possible recurrence). Labels are classifications, not verdicts. An
+empty unit is a valid result and does not show the prose is free of problems. `state.json` holds
+the full record.
+
+The source text goes to the model running this agent.

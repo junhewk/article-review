@@ -1,0 +1,39 @@
+---
+name: methodology-review
+description: Review a local manuscript's methods (방법론 검토) under one study profile (quantitative, qualitative-study, systematic-review, scoping-review, narrative-review), reconstructing each unit's methods from the source before appraising them. Use when the user asks for a methods or methodology review of a local paper or manuscript file.
+---
+
+# Methodology review
+
+Same unit-by-unit tools as the section review, under a study profile that sets which criteria apply.
+Each attempt first freezes a source-bound reconstruction of the unit's methods
+(`save_method_reconstruction`); criticism must rest on facts in that reconstruction. There is no
+calculator, data replay or fetching of cited papers.
+
+## Workflow
+
+1. `open_source` with the file's absolute path; keep `work_dir`.
+2. `methodology_start` with `work_dir`, `profile` and `language`. Choose the profile that matches
+   the study; a different profile is a separate review in its own folder
+   (`<work_dir>/methodology/<profile>/`).
+3. For each unit, in any order: `review_open_unit`, then through `review_step`:
+   - `read_segment` first, and context reads as needed;
+   - `save_method_reconstruction` once per attempt;
+   - `save_candidate` for each concrete concern, with its criterion, method consequence and
+     classifications;
+   - `link_candidate` for recurrence;
+   - `finish_segment`.
+
+   Earlier completed units' reconstructed source passages arrive as context in later attempts.
+4. `review_finish` closes the traversal.
+
+A subagent per unit keeps contexts apart, as in the section review.
+
+## Results
+
+`report.md` in the profile's folder lists candidates with their criterion, method consequence,
+target, method evidence and counterevidence, and labels (`support`, `authorAnswerStatus`,
+`reporting_gap` coverage, possible recurrence). A reporting gap means "not located in the recorded
+reading", not "not done". A not-applicable or not-assessable unit is a valid result.
+
+The source text goes to the model running this agent.
