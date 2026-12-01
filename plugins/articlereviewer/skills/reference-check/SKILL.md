@@ -17,11 +17,14 @@ The articlereviewer tools parse the source's bibliography and check it in two la
 ## Workflow
 
 1. `open_source` with the file's absolute path; keep `work_dir`.
-2. `references_check` with `work_dir`. Read `issues` and `entries` (each has a `referenceId`).
+2. `references_check` with `work_dir` and `language` (`ko` or `en`). Read `issues` and `entries`
+   (each has a `referenceId`, such as `ref-0012`, shown to the user as `R12`).
 3. For the entries worth checking, call `references_lookup`. Calling it again repeats the request,
    for example after a network failure or with the other provider or search mode.
 4. When a candidate is clearly the cited work, `references_choose_identity` records it with a reason.
-5. `references_check` again refreshes `references/report.md` in the work folder.
+5. `references_check` again refreshes `references/report.md` in the work folder and returns
+   `summary`: format issues and the looked-up entries without a single matching record, with
+   counts for the rest. Show it to the user exactly as returned and do not expand it.
 
 ## Reading the results
 

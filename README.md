@@ -1,17 +1,15 @@
 # articlereviewer
 
 An agent plugin for reading a scholarly article against its own text. It gives your agent
-(Claude Code, Codex, or any MCP client) bounded, source-linked tools over a local file. Every
-quotation it saves comes from passages the tools actually delivered; the server fills in the exact
-source text.
+(Claude Code, Codex, pi, Hermes, DeepSeek Harness or any MCP client) source-linked tools over a
+local file:
 
-| Module | Skill | What it produces |
-| --- | --- | --- |
-| Argument draft | `argument-draft` | A draft of the main argument: propositions, joint connections, conditions, attached examples and objections. Shows a one-line-per-proposition summary in the conversation; the full draft goes to `draft.md` and JSON. |
-| Section review | `section-review` | Unit-by-unit questions about local inconsistency, shifts of concept or scope, unlicensed inference and consequential ambiguity. |
-| Methodology review | `methodology-review` | A source-bound reconstruction of each unit's methods, then concerns under one study profile (quantitative, qualitative, systematic, scoping, narrative). |
-| Reference check | `reference-check` | Bibliography format and consistency, plus Crossref/OpenAlex record lookups. |
-| Citation check (experimental) | `citation-check` | Whether each citing claim matches the cited work's passages, after finding its sources at fixed scholarly APIs. |
+- an argument reconstruction;
+- section and methodology review;
+- reference and citation checks.
+
+Every quotation it saves comes from passages the tools actually delivered; the server fills in the
+exact source text.
 
 Sources: PDF, DOCX, XLSX, Markdown, text, DOC, HWP and HWPX.
 
@@ -38,13 +36,105 @@ The `connect` command is for agents that do not read Claude Code or Codex plugin
 - **Previewing and undoing:** `--dry-run` shows the changes without making them, and
   `npx -y articlereviewer remove <agent>` undoes them.
 
-Then ask, for example: "Draft the main argument of /abs/path/paper.pdf as a diagram", "Review the
-methods of this paper as a quantitative study", or "Check the references in this manuscript."
+Start a new agent session after installing.
 
-## How it works
+## Use
 
-`open_source` parses the file and creates one work folder beside it, `<file>.articlereviewer/`.
-Every module writes there:
+Ask in your own words and give the file's absolute path. For example:
+
+- "Draft the main argument of /abs/path/paper.pdf in Korean."
+- "Do a section review of /abs/path/manuscript.docx."
+- "Review the methods of /abs/path/paper.pdf as a qualitative study."
+- "Check the references in /abs/path/manuscript.hwpx, then look up the ones without a DOI."
+- "Check whether the citations in /abs/path/paper.pdf say what the cited works say."
+
+Results are written in Korean (`ko`, the default) or English (`en`); say which you want.
+
+### What you see
+
+Each module shows a short summary in the conversation, one line per item, and writes the details
+to a file beside the source. The examples below are synthetic.
+
+**Argument draft** (skill `argument-draft`). The summary is a premise-conclusion reconstruction.
+Every proposition is one line, and premises come before what they support. A conclusion is marked
+`∴` with the lines it rests on, and named thought experiments and analogies sit beside their
+steps. Objections, replies, conditions and source passages are in `draft.md`.
+
+```text
+**Argument reconstruction draft** (unreviewed)
+
+Problem: Should every clinic adopt the reminder programme now?
+
+1. The programme reduced missed appointments in three pilot districts. [fact]
+2. (Thought experiment) The ferry timetable
+3. Missed appointments harm patients and waste clinic time. [value]
+4. ∴ The programme is worth adopting where conditions match the pilot. [intermediate] ← 1, 3
+5. ∴ Every clinic should adopt the programme now. [conclusion] ← 4
+
+Full draft (derivations, conditions, objections and replies, source passages, limits): …/argument/draft-1/draft.md
+```
+
+**Section review** (skill `section-review`). It asks questions about local inconsistency, shifts
+of concept or scope, unlicensed inference and consequential ambiguity, unit by unit. Each
+candidate is one line with its unit and labels; the question, reason, impact, strongest author
+answer and passages are in `section/report.md`.
+
+```text
+**Section review** (2 of 2 units complete · 2 candidates)
+
+- P1. [Background] "Pilot" means three districts here but every rural clinic later [concept shift · explicit difference]
+- P2. [Argument] Scope widens from small rural clinics to every clinic [scope shift · unlicensed inference]
+
+Full report (questions, reasons, impact, author answers, source passages): …/section/report.md
+```
+
+**Methodology review** (skill `methodology-review`). It first reconstructs each unit's methods
+from the source. It then raises concerns under one study profile: quantitative, qualitative,
+systematic review, scoping review or narrative review.
+
+```text
+**Methodology review: Quantitative methods** (3 of 3 units complete · 1 candidate)
+
+- P1. [Methods] The denominator for the pilot districts is not reported [criterion: population · reporting gap]
+
+Full report (questions, reasons, impact, author answers, source passages): …/methodology/quantitative/report.md
+```
+
+**Reference check** (skill `reference-check`). It checks bibliography format and consistency and
+looks up records at Crossref or OpenAlex. The summary lists only what needs attention and counts
+the rest; `references/report.md` has every entry.
+
+```text
+**Reference check** (24 references · citation style numbered · parse confidence high)
+
+1 format issue
+- In-text citation [25] has no detected bibliography entry.
+
+6 looked up: matching 4 · field difference 1 · unresolved 1
+- R7 field difference (year): Smith J. Road markings. Test Journal. 2019;1:1-3.
+- R12 unresolved: Jones K. Navigation in rural settings. Regional Press; 2008.
+(a missing record is not proof the work does not exist)
+
+Full report (entry text, lookups, limits): …/references/report.md
+```
+
+**Citation check** (skill `citation-check`, experimental). It compares each citing claim with the
+cited work's passages, after finding its sources at fixed scholarly APIs. When the cited work is
+unclear or no text is available, it stops and asks you.
+
+```text
+**Citation check** (complete · 3 links · 2 compared · 1 unchecked · 0 deferred · 5 lookups)
+
+- l1 [R1] “Road markings cut navigation errors [1].” → supported
+- l2 [R2, R3] “Navigation aids work in every setting [2, 3].” → partial · question
+- l3 [R4] “Older drivers benefit most [4].” → unchecked: no full text available
+
+Full report (claims, reasons, component evidence, source passages): …/citations/report.md
+```
+
+### Files
+
+`open_source` parses the file and creates one work folder beside it, `<file>.articlereviewer/`:
 
 ```text
 paper.pdf.articlereviewer/
@@ -56,18 +146,25 @@ paper.pdf.articlereviewer/
   citations/                   report.md, state.json, tasks/, responses/
 ```
 
+The `.md` files are for reading. The JSON files are the full records. Running a module again
+updates its files: a new argument draft gets its own folder, and a review can be continued or
+started over.
+
+## How it works
+
 Each module hands the agent a contract: system text, tool schemas and a packaged skill. The agent
 reads through the tools and saves its results through them. The server checks the results are well
-formed and writes the views:
+formed before it writes them:
 
-- schemas;
+- schemas, including one-line propositions and titles;
 - quotations only from issued selectors, with exact source ranges;
 - IDs, links and graph structure;
 - an unchanged source file, detected by hash.
 
 Usage is not limited: no budgets, approvals, one-shot submissions or correction limits. A rejected
 call explains what to fix and nothing ends. Drafts can be resubmitted, units reopened and lookups
-repeated.
+repeated. Long papers take many tool calls; in Claude Code a subagent per task keeps that reading
+out of the main conversation.
 
 ## Privacy and network
 
@@ -81,14 +178,18 @@ to these fixed hosts:
 
 Their URLs are built from the saved bibliography or a bound identifier. Any other host is refused,
 so a URL suggested by a model or a source is never fetched. Open-access locations are listed but
-not downloaded; a user can attach a PDF they obtained themselves.
+not downloaded; you can attach a PDF you obtained yourself.
 
 ## What the results are
 
-Drafts and proposals for the person using them. A saved argument draft is unreviewed. A question is
-a proposal with the model's own labels, and a "matching record" is not proof of a source's content.
-Missing text is never a contradiction. Nothing here certifies an article's logic or science or
-replaces the reader's judgment.
+Drafts and proposals for the person using them:
+
+- A saved argument draft is unreviewed.
+- A question is a proposal carrying the model's own labels.
+- A "matching record" is not proof of a source's content.
+- Missing text is never a contradiction.
+
+Nothing here certifies an article's logic or science or replaces the reader's judgment.
 
 ## Development
 
@@ -100,10 +201,10 @@ corepack pnpm build          # server/: the articlereviewer command, pdf.js data
 node server/articlereviewer.mjs connect hermes --local   # register this checkout's build with an agent
 ```
 
-`src/core/` holds the review kernels and `src/plugin/` the MCP host and the `articlereviewer`
-command. `plugins/articlereviewer/` is the Claude Code and Codex plugin, and its `skills/` are the
-skills every agent receives. See [docs/design.md](docs/design.md) for where rules live and how the
-tests relate to the original Python core.
+`src/core/` holds the review kernels and `src/plugin/` the MCP host, the summaries and report files,
+and the `articlereviewer` command. `plugins/articlereviewer/` is the Claude Code and Codex plugin,
+and its `skills/` are the skills every agent receives. See [docs/design.md](docs/design.md) for
+where rules live and how the tests relate to the original Python core.
 
 **Releasing:**
 

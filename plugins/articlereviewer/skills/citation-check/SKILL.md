@@ -36,7 +36,9 @@ task's contract and the packaged `reference-review` skill govern the tools.
    Each answer needs a reason.
 5. `citations_leave_unchecked` skips a link with a reason. `citations_finish` closes the job.
 
-`citations/report.md` in the work folder shows each link's claim, references and comparison.
+`citations_status` and `citations_finish` return `summary`: one line per link with its references,
+the start of the claim and the outcome. Show it to the user exactly as returned and do not expand
+it. `citations/report.md` in the work folder shows each link's claim, references and comparison.
 
 ## Reading the results
 

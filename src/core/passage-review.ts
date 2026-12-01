@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { CorrectableToolInput, ReviewError } from "./errors.ts";
-import { contractIn, pick } from "./language.ts";
+import { contractIn, pick, room } from "./language.ts";
 import { resources } from "./assets.ts";
 import { contentHash } from "./compat/json.ts";
 import { casefold, cpLength, cpSlice, rstrip, strip } from "./compat/text.ts";
@@ -21,7 +21,11 @@ import { SCOPING_PREPARATION, SCOPING_FACT_LIMIT, isScopingPreparationPolicy, sc
 
 type Obj = Record<string, any>;
 
-export const VERSION = "passage-review-2";
+export const VERSION = "passage-review-3";
+/** A candidate title is one line: 120 characters, 240 in English (checked per language on save). */
+const TITLE_LENGTH = 120;
+const TITLE = { type: "string", minLength: 1, maxLength: TITLE_LENGTH * 2,
+  description: "One line: a short sentence of at most 120 characters (240 in English), no line breaks. Details go in question and reason." };
 export const PROPOSAL_GATE = "passage-grounding-1";
 export const INDEPENDENT_REVIEWS = "independent-prose-methodology-1";
 const SHORT_SELECTIONS = "task-local-passage-selections-1";
@@ -319,7 +323,7 @@ function passageContractFor(mode: unknown, focus: SectionFocus = "prose", citati
       ["save_candidate", "Save one specific, provisional issue; not a reviewer decision.", obj({
         kind: enumOf(...KINDS, ...(methodology ? ["methodological_concern", "reporting_gap", "not_assessable"] : [])),
         targetSelectionId: IDENT,
-        title: TEXT,
+        title: TITLE,
         question: TEXT,
         reason: TEXT,
         impact: TEXT,
@@ -668,6 +672,8 @@ export function passageTool(document: Obj, state: Obj, attemptId: unknown, name:
   } else if (attempt.reviewFocus && attempt.mode === "scan" && !attempt.reconstruction) {
     throw new ReviewError("Save the source-bound method reconstruction before appraisal or completion");
   } else if (name === "save_candidate") {
+    if (/[\r\n]/.test(params.title) || [...params.title].length > room(TITLE_LENGTH, language as string))
+      throw new CorrectableToolInput(`Write the candidate title as one line of at most ${room(TITLE_LENGTH, language as string)} characters; put details in question and reason`);
     const target = resolve(attempt, [params.targetSelectionId])[0];
     if (!inside(target, unit)) throw new ReviewError("A discovery target must be inside the assigned segment");
     const evidence = resolve(attempt, params.evidenceSelectionIds);

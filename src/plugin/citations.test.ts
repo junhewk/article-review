@@ -93,9 +93,13 @@ test("a citation check: index, prepare with server-side lookups, a checkpoint an
   const done = await server.call("citations_finish", { citations_dir: dir, status: "complete" });
   assert.equal(done.status, "complete");
   const md = fs.readFileSync(done.report, "utf8");
-  assert.match(md, /## l1: ref-0001/);
-  assert.match(md, /Left unchecked at assess: Synthetic test stops here\./);
-  assert.match(md, new RegExp(`> ${CLAIM.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  assert.match(md, /^# Citation check: note\.md\n/);
+  assert.match(md, /\nJob job-1: complete · 1 link · 0 compared · 1 unchecked · 0 deferred · 3 lookups\n/);
+  assert.match(md, new RegExp(`\\n  - Claim: “${CLAIM.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}”\\n`));
+  assert.equal(done.summary, ["**Citation check** (complete · 1 link · 0 compared · 1 unchecked · 0 deferred · 3 lookups)", "",
+    `- l1 [R1] “${CLAIM}” → unchecked: Synthetic test stops here.`, "",
+    `Full report (claims, reasons, component evidence, source passages): ${done.report}`].join("\n"));
+  assert.match(done.show, /exactly as written/);
   // A new job can start after the first is closed.
   assert.equal((await server.call("citations_start", { work_dir })).job_id, "job-2");
 });

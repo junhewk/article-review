@@ -13,6 +13,8 @@ import { agentAttachPdf, agentCheckpointAction, agentChoose, agentFetch, agentFi
   agentLookupResult, agentPrepareHandoff, agentProgress, agentReadResponse, agentResume, agentStart, agentTask, agentTool } from "../core/reference-agent.ts";
 import { referenceAttachPdf, referenceStart } from "../core/reference-review.ts";
 import { EXCLUSIVE_POLICY } from "../core/citation-concern.ts";
+import { report, summary } from "./citation-summary.ts";
+import { SHOW } from "./present.ts";
 import { DIR, LANGUAGE, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -36,7 +38,7 @@ export class CitationsModule implements Module {
     }, {
       name: "citations_status",
       description: "The job's links (citing claim and reference IDs) with what is prepared, assessed, left unchecked or deferred, "
-        + "any open checkpoint, and the next suggested step. Rewrites citations/report.md.",
+        + "any open checkpoint, the next suggested step, and a one-line-per-link summary to show the user. Rewrites citations/report.md.",
       inputSchema: object({ citations_dir: CITATIONS }, ["citations_dir"]),
     }, {
       name: "citations_task",
@@ -69,7 +71,8 @@ export class CitationsModule implements Module {
         ["citations_dir", "link_id", "stage", "reason"]),
     }, {
       name: "citations_finish",
-      description: "Close the job (complete, stopped or failed) and write the report. citations_start later begins a new job.",
+      description: "Close the job (complete, stopped or failed), write the report and return a one-line-per-link summary to show "
+        + "the user. citations_start later begins a new job.",
       inputSchema: object({ citations_dir: CITATIONS, status: { type: "string", enum: ["complete", "stopped", "failed"] },
         error: { type: "string", maxLength: 4000 } }, ["citations_dir", "status"]),
     }];
@@ -112,7 +115,7 @@ export class CitationsModule implements Module {
   private save(dir: string, meta: Meta, state: Obj, sourceName: string) {
     const files = this.files(dir);
     writeJson(files.meta, meta); writeJson(files.state, state);
-    writePrivate(files.report, report(state, meta, sourceName));
+    writePrivate(files.report, report(state, meta.job, meta.language, sourceName));
   }
   private job(meta: Meta): string {
     if (!meta.job) throw new ToolError("No citation job is open; call citations_start");
@@ -167,7 +170,8 @@ export class CitationsModule implements Module {
     const { meta, state } = this.read(dir);
     const { document, source } = await this.workspace.load(meta.workDir);
     this.save(dir, meta, state, source.name);
-    return { ...this.summary(document, state, meta), report: this.files(dir).report };
+    return { ...this.summary(document, state, meta), summary: summary(state, meta.job, meta.language, this.files(dir).report),
+      show: SHOW, report: this.files(dir).report };
   }
 
   private taskFile(dir: string, id: string) {
@@ -291,43 +295,9 @@ export class CitationsModule implements Module {
     const jobId = this.job(meta);
     const { document, source } = await this.workspace.load(meta.workDir);
     const next = agentFinish(document, state, jobId, status, error);
-    const summary = this.summary(document, next, meta);
+    const current = this.summary(document, next, meta);
     meta.job = null;
     this.save(dir, meta, next, source.name);
-    return { ...summary, report: this.files(dir).report };
+    return { ...current, summary: summary(next, jobId, meta.language, this.files(dir).report), show: SHOW, report: this.files(dir).report };
   }
-}
-
-const line = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim();
-const quote = (q: Obj) => `> ${line(q.quote ?? q.text)}${q.locator ? ` (${line(q.locator)})` : ""}`;
-
-/** The readable report of the latest job: each link's claim, references and comparison. */
-export function report(state: Obj, meta: Meta, sourceName: string): string {
-  const job = state.jobs.find((j: Obj) => j.id === meta.job) ?? state.jobs.at(-1);
-  const out = [`# Citation check: ${line(sourceName)}`, "",
-    "Experimental. Each comparison rests only on passages actually read; missing or unobtained text is not a contradiction, "
-      + "and a question is a proposal, not a finding.", ""];
-  if (!job) return out.join("\n") + "\n";
-  out.push(`Job ${job.id}: ${job.status}${job.indexFinished ? "" : " (index not finished)"} · lookups made: ${job.networkCount ?? 0}`, "");
-  for (const link of job.links) {
-    out.push(`## ${line(link.id)}: ${(link.referenceIds ?? []).join(", ")}`, "", quote(link.claim ?? {}), "");
-    const unchecked = job.uncheckedLinks?.find((u: Obj) => u.linkId === link.id);
-    if (unchecked) out.push(`Left unchecked at ${line(unchecked.stage)}: ${line(unchecked.reason)}`, "");
-    if ((job.deferredLinks ?? []).includes(link.id)) out.push("Deferred.", "");
-    for (const a of job.assessments.filter((x: Obj) => x.linkId === link.id)) {
-      const labels = [`verdict: ${a.verdict}`, a.concernDisposition, a.meaningReview?.status === "model_resolved" && "rests on a model-resolved manuscript meaning",
-        a.stale && "sources changed since"].filter(Boolean);
-      out.push(`### ${line(a.id)}`, "", `*${labels.join(" · ")}*`, "");
-      if (a.question) out.push(`**Question.** ${line(a.question)}`, "");
-      out.push(`**Reason.** ${line(a.reason)}`, "", `**Limits.** ${line(a.limits)}`, "");
-      for (const c of a.components ?? []) {
-        out.push(`- ${line(c.componentId)}: ${line(c.verdict)}. ${line(c.reason)}`);
-        for (const e of c.evidence ?? []) out.push(`  ${quote(e)}`);
-      }
-      out.push("");
-    }
-  }
-  if (job.status === "awaiting_user" && job.checkpoint)
-    out.push("## Open checkpoint", "", `${line(job.checkpoint.kind)} for ${line(job.checkpoint.linkId)}: ${line(job.checkpoint.need)}`, "");
-  return out.join("\n") + "\n";
 }

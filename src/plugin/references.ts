@@ -3,12 +3,15 @@
  * consistency checks, and bibliographic-record lookups (Crossref or OpenAlex) from the exact URL the
  * kernel builds from the saved entry. A lookup can be repeated. Records are not proof of a cited
  * source's content or of citation support; a missing record is not proof of fabrication.
+ * references_check returns a short summary for the conversation; report.md has every entry.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { citationChecks } from "../core/citation-checks.ts";
 import { referenceChooseIdentity, referenceLookupFetch, referenceLookupPrepare, referenceStart } from "../core/reference-review.ts";
-import { DIR, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
+import { DIR, LANGUAGE, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
+import { SHOW, type Language } from "./present.ts";
+import { markdown, summary } from "./reference-summary.ts";
 import type { Workspace } from "./workspace.ts";
 
 const object = (properties: Obj, required: string[]) => ({ type: "object", additionalProperties: false, required, properties });
@@ -23,8 +26,8 @@ export class ReferencesModule implements Module {
       name: "references_check",
       description: "Parse the source's bibliography and report local format and consistency checks (numbering, links between "
         + "citations and entries, duplicates, DOI syntax) and, for each entry, what earlier lookups found. Makes no network request. "
-        + "Writes references/report.md and report.json.",
-      inputSchema: object({ work_dir: WORK }, ["work_dir"]),
+        + "Writes references/report.md and report.json and returns a short summary to show the user.",
+      inputSchema: object({ work_dir: WORK, language: LANGUAGE }, ["work_dir"]),
     }, {
       name: "references_lookup",
       description: "Look up one bibliography entry's record at Crossref or OpenAlex, from a URL built from the saved entry "
@@ -56,6 +59,10 @@ export class ReferencesModule implements Module {
     try { state = fs.existsSync(file) ? readJson(file) : referenceStart(document); }
     catch (error) { throw new ToolError(message(error)); }
     const save = (next: Obj) => { state = next; writeJson(file, next); };
+    // The report's language: set by references_check, kept for the other tools.
+    const settings = path.join(dir, "meta.json");
+    const language: Language = args.language ?? (fs.existsSync(settings) ? readJson(settings).language : null) ?? "ko";
+    if (args.language) writeJson(settings, { language });
     try {
       if (name === "references_lookup") {
         const prepared = referenceLookupPrepare(document, state, args.reference_id, args.provider ?? "crossref", args.search_mode ?? "doi_first");
@@ -69,7 +76,7 @@ export class ReferencesModule implements Module {
     }
     const report = citationChecks(document, state);
     writeJson(path.join(dir, "report.json"), report);
-    writePrivate(path.join(dir, "report.md"), markdown(report, source.name));
+    writePrivate(path.join(dir, "report.md"), markdown(report, source.name, language));
     const outputs = { markdown: path.join(dir, "report.md"), json: path.join(dir, "report.json") };
     if (name === "references_lookup") {
       const lookup = state.lookups.at(-1), entry = report.basic.entries.find((e: Obj) => e.referenceId === args.reference_id);
@@ -81,28 +88,7 @@ export class ReferencesModule implements Module {
       parseConfidence: report.mechanical.parseConfidence, issues: report.mechanical.issues, warnings: report.mechanical.warnings,
       entries: report.basic.entries.map((e: Obj) => ({ referenceId: e.referenceId, status: e.status, text: e.text,
         ...(e.boundaryUnverified ? { boundaryUnverified: true } : {}) })),
-      limits: [...report.mechanical.limits, ...report.basic.limits], outputs };
+      limits: [...report.mechanical.limits, ...report.basic.limits],
+      summary: summary(report, language, outputs.markdown), show: SHOW, outputs };
   }
-}
-
-const cell = (value: unknown) => String(value ?? "").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
-
-/** A readable report; model text never appears here (everything is the source's or a record's). */
-export function markdown(report: Obj, sourceName: string): string {
-  const lines = [`# Reference checks: ${cell(sourceName)}`, "",
-    `References parsed: ${report.mechanical.referenceCount} · citation style: ${cell(report.mechanical.citationStyle)} · `
-      + `parse confidence: ${cell(report.mechanical.parseConfidence)}`, ""];
-  if (report.mechanical.warnings.length) lines.push("## Warnings", "", ...report.mechanical.warnings.map((w: string) => `- ${cell(w)}`), "");
-  lines.push("## Format and consistency", "");
-  const issues: Obj[] = report.mechanical.issues ?? [];
-  if (!issues.length) lines.push("No local format or consistency issues were detected.", "");
-  else lines.push(...issues.map(i => `- ${cell(i.kind ?? i.type ?? "issue")}: ${cell(i.message ?? i.detail ?? JSON.stringify(i))}`), "");
-  lines.push("## Bibliographic records", "", "| Reference | Status | Record found |", "| --- | --- | --- |");
-  for (const e of report.basic.entries) {
-    const best = e.candidates.find((c: Obj) => c.status === "matching_record") ?? e.candidates[0];
-    lines.push(`| ${cell(e.referenceId)} ${cell(e.text).slice(0, 120)} | ${cell(e.status)} | `
-      + `${best ? `${cell(best.title).slice(0, 100)} (${cell(best.doi ?? best.provider)})` : ""} |`);
-  }
-  lines.push("", "## Limits", "", ...[...report.mechanical.limits, ...report.basic.limits].map((l: string) => `- ${cell(l)}`), "");
-  return lines.join("\n");
 }

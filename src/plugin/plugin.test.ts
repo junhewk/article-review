@@ -112,7 +112,7 @@ test("a draft reads the source through the core, saves readable views and can be
   assert.match(markdown, /^# Argument reconstruction draft \(unreviewed\): paper\.md/);
   assert.match(markdown, /- Condition: The outcome can be prevented ← 1/);
   assert.match(markdown, /\n   > Public synthetic safety example/);
-  assert.match(markdown, /Synthetic substantive claim C[^]*\n   - Reply: Reply on the limitation\n     The author's reply retains a limitation\n/);
+  assert.match(markdown, /Synthetic substantive claim C[^]*\n   - Reply: Reply on the limitation\n     - The author's reply retains a limitation\n/);
   for (const output of Object.values<string>(saved.outputs)) assert.equal(fs.statSync(output).mode & 0o077, 0);
   const again = await server.call("draft_submit", { draft_dir: start.draft_dir, ...draft(ids, "Revised claim") });
   assert.equal(again.submission, 2);
@@ -192,7 +192,7 @@ test("the summary lists one line per item, premises before what they support, na
   assert.equal(argumentLines(result).length, 6);
   const markdown = draftMarkdown(result, { language: "ko", sourceName: "x.pdf", sourceSha256: "0".repeat(64), generated: "now" });
   assert.match(markdown, /## 그 밖의 첨부 자료\n\n- \(정의\) 정의 → 1: 파일에만/);
-  assert.match(markdown, /도출 3, 4 \(모델 재구성\): why l2\n   - 응답: 비용 반론에 대한 응답\n     긴 응답\n/);
+  assert.match(markdown, /   - 도출 3, 4 \(모델 재구성\): why l2\n   - 응답: 비용 반론에 대한 응답\n     - 긴 응답\n/);
   // A cycle does not loop forever; the draft's own order is kept.
   const cyclic = { ...result, connections: [...result.connections, link("l4", ["c"], "a")] };
   assert.equal(argumentLines(cyclic).length, 6);

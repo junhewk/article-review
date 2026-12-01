@@ -46,8 +46,16 @@ test("references_check parses the bibliography and reports local issues without 
   assert.deepEqual(report.entries.map((e: any) => [e.referenceId, e.status]), [["ref-0001", "not_checked"], ["ref-0002", "not_checked"]]);
   assert.ok(report.issues.some((i: any) => i.kind === "citation_without_reference"));
   const md = fs.readFileSync(report.outputs.markdown, "utf8");
-  assert.match(md, /# Reference checks: note\.md/);
-  assert.match(md, /In-text citation \[3\] has no detected bibliography entry/);
+  assert.match(md, /^# 참고문헌 점검: note\.md/, "Korean by default");
+  assert.match(md, /- 본문 인용에 해당하는 항목 없음: 3\n/);
+  assert.match(md, /- \*\*R1\*\* \[조회 안 함\] Smith J\. Road markings/);
+  assert.equal(report.summary, ["**참고문헌 점검** (2개 · 인용 방식 번호식 · 파싱 신뢰도 높음)", "",
+    "형식 문제 1건\n- 본문 인용에 해당하는 항목 없음: 3", "", "서지 조회 전 (항목 2개)", "",
+    `전체(항목 원문, 조회 기록, 한계): ${report.outputs.markdown}`].join("\n"));
+  assert.match(report.show, /exactly as written/);
+  const english = await server.call("references_check", { work_dir, language: "en" });
+  assert.match(english.summary, /^\*\*Reference check\*\* \(2 references · citation style numbered · parse confidence high\)\n\n1 format issue\n- In-text citation \[3\] has no detected bibliography entry\./);
+  assert.match(fs.readFileSync(english.outputs.markdown, "utf8"), /^# Reference check: note\.md/);
   assert.equal(fs.statSync(report.outputs.json).mode & 0o077, 0);
 });
 
@@ -73,6 +81,8 @@ test("a lookup fetches the exact URL built from the entry, can be repeated, and 
   assert.equal(failed.entryStatus, "unresolved", "a failed lookup is unresolved, not proof of a missing work");
   const report = await server.call("references_check", { work_dir });
   assert.deepEqual(report.entries.map((e: any) => e.status), ["matching_record", "unresolved"]);
+  assert.match(report.summary, /\n\n서지 조회 2개: 일치 1 · 미확인 1\n- R2 미확인: Jones K\. Navigation\. Test Journal\. 2021;2:4-6\. doi:10\.1234\/…\n\(기록이 없다고/);
+  assert.equal(report.summary.includes("R1 "), false, "matching entries are counted, not listed");
   assert.match((await rejected(server.call("references_lookup", { work_dir, reference_id: "ref-0009" }))).error, /Unknown reference/);
   assert.match((await rejected(server.call("references_lookup", { work_dir, reference_id: "ref-0001", provider: "pubmed" }))).error, /\$\.provider/);
 });

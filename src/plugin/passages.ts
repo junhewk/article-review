@@ -3,12 +3,15 @@
  * (src/core/passage-review.ts) unit by unit. Units may be opened in any order and again; each open is
  * an attempt with its own contract (system text, tools, packaged skill) and task-local selectors.
  * The agent calls the attempt's tools through review_step. Every saved finding is a candidate with
- * its labels; review/report.md is rewritten after every change. No model is called here.
+ * its labels; report.md is rewritten after every change, and review_units and review_finish return a
+ * one-line-per-candidate summary for the conversation. No model is called here.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { passageFinish, passageOpenUnit, passagePlan, passageStart, passageTool } from "../core/passage-review.ts";
 import { METHODOLOGY_PROFILES } from "../core/methodology-profiles.ts";
+import { latestCandidates, report, summary } from "./passage-summary.ts";
+import { SHOW } from "./present.ts";
 import { DIR, LANGUAGE, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -38,7 +41,7 @@ export class PassageModule implements Module {
         language: LANGUAGE }, ["work_dir", "profile"]),
     }, {
       name: "review_units",
-      description: "List the review's units with how many attempts each has and which are complete.",
+      description: "List the review's units with how many attempts each has and which are complete, and a short summary of the candidates so far.",
       inputSchema: object({ review_dir: REVIEW }, ["review_dir"]),
     }, {
       name: "review_open_unit",
@@ -54,8 +57,9 @@ export class PassageModule implements Module {
         ["review_dir", "attempt_id", "tool", "params"]),
     }, {
       name: "review_finish",
-      description: "Close the current traversal (complete when every unit has a completed attempt, otherwise stopped) and write "
-        + "the report. A later section_start or methodology_start begins a new traversal over all units.",
+      description: "Close the current traversal (complete when every unit has a completed attempt, otherwise stopped), write "
+        + "the report and return a one-line-per-candidate summary to show the user. A later section_start or methodology_start "
+        + "begins a new traversal over all units.",
       inputSchema: object({ review_dir: REVIEW }, ["review_dir"]),
     }];
   }
@@ -118,7 +122,8 @@ export class PassageModule implements Module {
   private async units(dir: string): Promise<Obj> {
     const { review, state } = this.read(dir);
     const { document } = await this.workspace.load(review.workDir);
-    return { traversal: review.job, units: units(document, state, review) };
+    return { traversal: review.job, units: units(document, state, review),
+      summary: summary(review, state, this.files(dir).report), show: SHOW, report: this.files(dir).report };
   }
 
   private async open(dir: string, unitId: string): Promise<Obj> {
@@ -157,15 +162,9 @@ export class PassageModule implements Module {
     const closed = review.job;
     review.job = null;
     this.write(dir, review, next, source.name);
-    return { traversal: closed, status, candidates: latest(next.candidates).length, report: this.files(dir).report };
+    return { traversal: closed, status, candidates: latestCandidates(next).length,
+      summary: summary(review, next, this.files(dir).report), show: SHOW, report: this.files(dir).report };
   }
-}
-
-/** The latest version of each candidate. */
-function latest(candidates: Obj[]): Obj[] {
-  const byId = new Map<string, Obj>();
-  for (const c of candidates) byId.set(c.id, c);
-  return [...byId.values()];
 }
 
 function units(document: Obj, state: Obj, review: Review): Obj[] {
@@ -178,40 +177,3 @@ function units(document: Obj, state: Obj, review: Review): Obj[] {
       running: attempts.filter((a: Obj) => a.status === "running").length };
   });
 }
-
-const line = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim();
-const quote = (q: Obj) => `> ${line(q.quote)}${q.locator ? ` (${line(q.locator)})` : ""}`;
-
-/** The readable report: candidates by unit with their labels, links, and coverage. Model text is shown as written. */
-export function report(review: Review, state: Obj, sourceName: string): string {
-  const title = review.kind === "section" ? "Section review" : `Methodology review: ${(METHODOLOGY_PROFILES as Obj)[review.profile]?.title ?? review.profile}`;
-  const order = new Map(state.units.map((u: Obj, i: number) => [u.id, i]));
-  const candidates = latest(state.candidates).sort((a, b) => Number(order.get(a.unitId)) - Number(order.get(b.unitId)));
-  const out = [`# ${title}: ${line(sourceName)}`, "",
-    "Model-proposed questions, each tied to source passages. Labels are the model's own classifications; nothing here certifies a defect.", ""];
-  out.push("## Coverage", "", "| Unit | Section | Attempts | Completed |", "| --- | --- | --- | --- |");
-  for (const u of state.units) {
-    const attempts = state.attempts.filter((a: Obj) => a.unitId === u.id);
-    out.push(`| ${u.id.slice(0, 13)} | ${line(u.section)} ${line(u.title)} | ${attempts.length} | ${attempts.filter((a: Obj) => a.status === "complete").length} |`);
-  }
-  out.push("", `## Candidates (${candidates.length})`, "");
-  if (!candidates.length) out.push("No candidates were saved. An empty review does not show the text is free of problems.", "");
-  for (const c of candidates) {
-    const labels = [c.kind, c.support && `support: ${c.support}`, c.authorAnswerStatus && `author answer: ${c.authorAnswerStatus}`,
-      c.criterionId && `criterion: ${c.criterionId}`, c.ownership?.owner && `owner: ${c.ownership.owner}`,
-      ...(c.publicationReview?.holds ?? []).map((h: string) => `label: ${h}`),
-      c.publicationReview?.possibleDuplicateOf?.length && `possible recurrence of ${c.publicationReview.possibleDuplicateOf.join(", ")}`,
-      c.version > 1 && `version ${c.version}`].filter(Boolean);
-    out.push(`### ${c.id}. ${line(c.title)}`, "", `*${labels.join(" · ")}*`, "", `**Question.** ${line(c.question)}`, "",
-      `**Reason.** ${line(c.reason)}`, "", `**Why it matters.** ${line(c.impact)}`, "", `**Strongest author answer.** ${line(c.authorAnswer)}`, "");
-    if (c.methodConsequence) out.push(`**Method consequence.** ${line(c.methodConsequence)}`, "");
-    out.push("**Target**", "", quote(c.target), "");
-    const evidence = (c.evidence ?? []).filter((e: Obj) => e.selectionId !== c.target?.selectionId);
-    if (evidence.length) out.push("**Evidence**", "", ...evidence.flatMap((e: Obj) => [quote(e), ""]));
-    if (c.limitsProvided) out.push(`**Limits.** ${line(c.limits)}`, "");
-    const links = state.updates.filter((u: Obj) => u.candidateId === c.id);
-    if (links.length) out.push("**Linked passages**", "", ...links.flatMap((u: Obj) => [`- ${line(u.role)}: ${line(u.note)}`, ...u.evidence.map((e: Obj) => `  ${quote(e)}`)]), "");
-  }
-  return out.join("\n") + "\n";
-}
-

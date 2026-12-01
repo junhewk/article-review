@@ -20,7 +20,7 @@ question tied to exact passages, shown with the model's own labels.
      and `packet`. Follow the contract's system text and the skill for this unit.
    - Call the unit's tools through `review_step` (`tool`, `params`): `read_segment` first, then
      `read_passages`, `search_source` or `document_outline` for context, `save_candidate` for each
-     concrete issue, `link_candidate` for recurrence or an author's answer, and `finish_segment`.
+     concrete issue (its `title` is one line: at most 120 characters, 240 in English), `link_candidate` for recurrence or an author's answer, and `finish_segment`.
    - A rejected step says what to fix; fix it and call again.
 4. Open a unit again for a fresh attempt; earlier attempts and their findings stay.
 5. `review_finish` closes the traversal: `complete` when every unit has a completed attempt,
@@ -30,6 +30,10 @@ Each unit works best in its own context. In Claude Code, a subagent per unit, gi
 the unit id and this skill, keeps one unit's reading from shaping another.
 
 ## Results
+
+`review_finish` (and `review_units` along the way) returns `summary`: one line per candidate with
+its unit, title and labels. Show it to the user exactly as returned and do not expand it; the
+details are in the report.
 
 `<work_dir>/section/report.md` lists the candidates by unit: question, reason, why it matters, the
 strongest author answer, the target and evidence passages, and labels (`support`,

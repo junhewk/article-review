@@ -19,8 +19,8 @@ calculator, data replay or fetching of cited papers.
 3. For each unit, in any order: `review_open_unit`, then through `review_step`:
    - `read_segment` first, and context reads as needed;
    - `save_method_reconstruction` once per attempt;
-   - `save_candidate` for each concrete concern, with its criterion, method consequence and
-     classifications;
+   - `save_candidate` for each concrete concern, with a one-line `title` (at most 120 characters,
+     240 in English), its criterion, method consequence and classifications;
    - `link_candidate` for recurrence;
    - `finish_segment`.
 
@@ -30,6 +30,9 @@ calculator, data replay or fetching of cited papers.
 A subagent per unit keeps contexts apart, as in the section review.
 
 ## Results
+
+`review_finish` (and `review_units` along the way) returns `summary`: one line per candidate with
+its unit, title, criterion and kind. Show it to the user exactly as returned and do not expand it.
 
 `report.md` in the profile's folder lists candidates with their criterion, method consequence,
 target, method evidence and counterevidence, and labels (`support`, `authorAnswerStatus`,

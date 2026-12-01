@@ -295,8 +295,11 @@ test("a whole scan, every tool and rejection, threaded through both cores", () =
   run.fails("passage_tool", save(proposal(inUnit, { support: "grounded" })), "Unknown tool value");
   run.fails("passage_tool", save(proposal(inUnit, { authorAnswerStatus: "resolved" })), "Unknown tool value");
   run.fails("passage_tool", save(omit(proposal(inUnit), "authorAnswer")), "Unexpected tool fields");
-  run.fails("passage_tool", save(proposal(inUnit, { title: "😀".repeat(4001) })), "Missing or oversized text");
-  run.ok("passage_tool", save(proposal(inUnit, { title: "😀".repeat(4000) })), "a title of 4000 code points");
+  run.fails("passage_tool", save(proposal(inUnit, { title: "😀".repeat(241) })), "Missing or oversized text");
+  // A title is one line: 120 code points in Korean (240 in English), no line breaks.
+  run.fails("passage_tool", save(proposal(inUnit, { title: "😀".repeat(121) })), "Write the candidate title as one line of at most 120 characters; put details in question and reason", undefined, "CorrectableToolInput");
+  run.fails("passage_tool", save(proposal(inUnit, { title: "First line\nsecond line" })), "Write the candidate title as one line of at most 120 characters; put details in question and reason", undefined, "CorrectableToolInput");
+  run.ok("passage_tool", save(proposal(inUnit, { title: "😀".repeat(120) })), "a title of 120 code points");
   run.fails("passage_tool", save(proposal(inUnit, { evidenceSelectionIds: Array(13).fill(inUnit) })), "Tool array too large");
   run.fails("passage_tool", save([proposal(inUnit)]), "Unexpected tool fields");
   // Every classification is saved as a candidate; the classification is a label on it.

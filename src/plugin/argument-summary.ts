@@ -8,8 +8,8 @@
  *   passages, limits and scope.
  * Presentation only: nothing here judges or changes the draft.
  */
-export type Language = "ko" | "en";
-type Obj = Record<string, any>;
+import { flat, type Language, type Obj } from "./present.ts";
+export type { Language } from "./present.ts";
 
 const LABELS = {
   ko: {
@@ -40,7 +40,6 @@ const LABELS = {
 const LISTED = new Set(["analogy", "thought_experiment"]);
 /** Kinds listed in the file under the step they target. */
 const ARGUED = ["objection", "reply"];
-const flat = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim();
 
 export type Line = { number: number; step?: Obj; material?: Obj };
 
@@ -135,8 +134,8 @@ export function draftMarkdown(result: Obj, options: { language: Language; source
     out.push(oneLine(line, result, at, t));
     if (line.material) {
       const m = line.material;
-      out.push(indent(flat(m.summary)));
-      out.push(indent(`→ ${m.targetStepIds.map((id: string) => at.get(id)).sort((a: number, b: number) => a - b).join(", ")}`));
+      out.push(indent(`- ${flat(m.summary)}`));
+      out.push(indent(`- → ${m.targetStepIds.map((id: string) => at.get(id)).sort((a: number, b: number) => a - b).join(", ")}`));
       out.push(...passages(m).map(indent));
       continue;
     }
@@ -145,7 +144,7 @@ export function draftMarkdown(result: Obj, options: { language: Language; source
       const how = [c.attribution === "author_stated" ? t.stated : c.attribution === "model_reconstructed" ? t.model : t.uncertainAttribution,
         c.inference?.kind === "rule_application" ? t.rule : c.inference?.kind === "implication" ? t.implication : null,
         c.kind === "dependency" ? t.dependency : c.kind === "uncertain" ? t.uncertainLink : null].filter(Boolean).join(" · ");
-      out.push(indent(`${t.derivedFrom} ${refs(c, at)} (${how}): ${flat(c.explanation)}`));
+      out.push(indent(`- ${t.derivedFrom} ${refs(c, at)} (${how}): ${flat(c.explanation)}`));
       const rule = c.inference?.ruleId ? result.steps.find((s: Obj) => s.id === c.inference.ruleId) : null;
       for (const b of c.inference?.bindings ?? [])
         out.push(indent(`- ${t.applied}: ${flat(rule?.conditions?.[b.conditionIndex])} ← ${b.groundIds.map((id: string) => at.get(id)).join(", ")}`));
@@ -156,7 +155,7 @@ export function draftMarkdown(result: Obj, options: { language: Language; source
     out.push(...passages(step).map(indent));
     for (const kind of ARGUED) for (const m of (argued.get(step.id) ?? []).filter(m => m.kind === kind)) {
       const also = m.targetStepIds.length > 1 ? ` (→ ${m.targetStepIds.map((id: string) => at.get(id)).sort((a: number, b: number) => a - b).join(", ")})` : "";
-      out.push(indent(`- ${t.kinds[m.kind]}: ${flat(m.title ?? "")}${also}`), indent(`  ${flat(m.summary)}`));
+      out.push(indent(`- ${t.kinds[m.kind]}: ${flat(m.title ?? "")}${also}`), indent(`  - ${flat(m.summary)}`));
       out.push(...passages(m).map(text => indent(`  ${text}`)));
     }
   }

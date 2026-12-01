@@ -17,6 +17,9 @@
     folder's calls in order; `network.ts` restricts fetches to the fixed scholarly hosts.
   - One module per review: `argument.ts`, `passages.ts`, `references.ts`, `citations.ts`. Each
     stores kernel state in the work folder and writes readable views.
+  - Presentation (`present.ts` and `*-summary.ts`): every module's closing tool returns `summary`,
+    one line per item for the agent to show as written, and writes a report file in the review's
+    language with the details. Long text stays in the file; the summary never expands it.
   - The host never re-implements a kernel rule.
 
 ## Validity, not process
@@ -39,8 +42,9 @@ Removed, because they policed how the tools are used:
 
 Do not add them back.
 
-The contracts whose behaviour changed carry new versions: `argument-draft-3` (one-line propositions, titled material), `passage-review-2`
-and `scholarly-derived-coverage-4`.
+The contracts whose behaviour changed carry new versions: `argument-draft-3` (one-line
+propositions, titled material, no rule that every step reach the main claim), `passage-review-3`
+(one-line candidate titles) and `scholarly-derived-coverage-4`.
 
 ## Tests and the recorded Python answers
 

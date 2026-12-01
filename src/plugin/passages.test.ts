@@ -58,9 +58,9 @@ test("section review: units in any order, reopening, labelled candidates and a r
   const finished = await step("finish_segment", {});
   assert.equal(finished.done, true);
   const report = fs.readFileSync(finished.report, "utf8");
-  assert.match(report, /### P1\. Scope widens to every clinic/);
-  assert.match(report, /author answer: uncertain/);
-  assert.match(report, /> Therefore every clinic in the country must adopt the programme immediately\./);
+  assert.match(report, /- \*\*P1\. \[Argument\] Scope widens to every clinic \[scope shift · unlicensed inference\]\*\*\n  - Question: Does the conclusion/);
+  assert.match(report, /  - Labels: author answer uncertain/);
+  assert.match(report, /  - Target: “Therefore every clinic in the country must adopt the programme immediately\.”/);
   // Opening the same unit again is a new attempt.
   const again = await server.call("review_open_unit", { review_dir: start.review_dir, unit_id: argument.id });
   assert.notEqual(again.attempt_id, opened.attempt_id);
@@ -71,6 +71,11 @@ test("section review: units in any order, reopening, labelled candidates and a r
   // Closing before every unit is done is labelled stopped; a new start covers every unit again.
   const closed = await server.call("review_finish", { review_dir: start.review_dir });
   assert.deepEqual([closed.status, closed.candidates], ["stopped", 1]);
+  assert.equal(closed.summary, ["**Section review** (1 of 2 units complete · 1 candidate)", "",
+    "- P1. [Argument] Scope widens to every clinic [scope shift · unlicensed inference]", "",
+    `Full report (questions, reasons, impact, author answers, source passages): ${closed.report}`].join("\n"));
+  assert.match(closed.show, /exactly as written/);
+  assert.equal(listed.summary.split("\n")[0], "**Section review** (1 of 2 units complete · 1 candidate)");
   const next = await server.call("section_start", { work_dir });
   assert.equal(next.traversal, "scan-2");
   assert.equal(next.language, "en");
