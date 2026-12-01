@@ -127,7 +127,7 @@ test("rule applications bind every antecedent to the actual joint case grounds",
   }
 });
 
-test("later implications do not have to become premises or force the main claim to the end", () => {
+test("later implications and steps off the main chain are saved as drafted", () => {
   const state = prepared(), p = payload(state);
   p.steps.push({ ...p.steps[2], id: "later", statement: "A further consequence of the main claim" });
   p.connections.push({ ...p.connections[1], id: "consequence", from: ["C"], to: "later",
@@ -136,7 +136,9 @@ test("later implications do not have to become premises or force the main claim 
   assert.equal(saved.result.steps.at(-1).id, "later");
   assert.deepEqual(saved.result.connections.at(-1).from, ["C"]);
   const unattached = structuredClone(p); unattached.connections.at(-1)!.inference.kind = "reasoning";
-  assert.throws(() => backboneTool(doc, state, "submit_backbone", unattached, "en"), /explicit implication/);
+  assert.equal(backboneTool(doc, state, "submit_backbone", unattached, "en").result.status, "complete");
+  const loose = structuredClone(p); loose.connections = loose.connections.filter((c: any) => c.to !== "C");
+  assert.equal(backboneTool(doc, state, "submit_backbone", loose, "en").result.status, "complete", "the main claim may stand without a drafted link");
 });
 
 test("evidence is task-issued and cannot be invented or silently promoted to author meaning", () => {

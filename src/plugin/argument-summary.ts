@@ -1,10 +1,11 @@
 /**
  * A saved argument draft, read as a premise-conclusion reconstruction:
- * - screenSummary(): what the agent shows in the conversation. One line per proposition or named
- *   analogy, thought experiment, objection or reply, numbered so premises come before what they support; a conclusion
- *   shows "∴" and the lines it rests on ("← 1, 2, 4").
- * - draftMarkdown(): the full file: each line's conditions, qualifications, connection
- *   explanations, attached material, exact source passages, limits and scope.
+ * - screenSummary(): what the agent shows in the conversation. One numbered line per proposition
+ *   or named thought experiment or analogy, premises before what they support; a conclusion shows
+ *   "∴" and the lines it rests on ("← 1, 2, 4"). Objections and replies are left to the file.
+ * - draftMarkdown(): the full file: the same lines with each one's derivation, conditions,
+ *   qualifications, the objections and replies aimed at it, other attached material, exact source
+ *   passages, limits and scope.
  * Presentation only: nothing here judges or changes the draft.
  */
 export type Language = "ko" | "en";
@@ -13,7 +14,7 @@ type Obj = Record<string, any>;
 const LABELS = {
   ko: {
     title: "논증 재구성 초안", unreviewed: "검토 전", problem: "문제", incomplete: "재구성 미완료",
-    full: "전체(조건, 연결 설명, 반론과 응답, 원문 구절, 한계)", partial: (unread: number, total: number) => `원문 읽기 묶음 ${total}개 중 ${unread}개를 읽지 않음`,
+    full: "전체(도출 설명, 조건, 반론과 응답, 원문 구절, 한계)", partial: (unread: number, total: number) => `원문 읽기 묶음 ${total}개 중 ${unread}개를 읽지 않음`,
     note: "모델이 제안한 읽기입니다. 누락과 오류가 있을 수 있으며, 연구자가 원문과 대조해 판단하고 고칩니다.",
     limits: "한계와 불확실성", argument: "논증", other: "그 밖의 첨부 자료", scope: "범위", source: "원문", conditions: "조건", qualifications: "한정",
     derivedFrom: "도출", model: "모델 재구성", stated: "저자 명시", uncertainAttribution: "출처 불확실", rule: "규칙 적용", implication: "함축",
@@ -24,7 +25,7 @@ const LABELS = {
   },
   en: {
     title: "Argument reconstruction draft", unreviewed: "unreviewed", problem: "Problem", incomplete: "Reconstruction incomplete",
-    full: "Full draft (conditions, connections, objections and replies, source passages, limits)", partial: (unread: number, total: number) => `${unread} of ${total} source groups not read`,
+    full: "Full draft (derivations, conditions, objections and replies, source passages, limits)", partial: (unread: number, total: number) => `${unread} of ${total} source groups not read`,
     note: "A model-proposed reading. Omissions and errors can remain; the researcher judges and edits it against the source.",
     limits: "Limits and uncertainty", argument: "Argument", other: "Other attached material", scope: "Scope", source: "Source", conditions: "Conditions", qualifications: "Qualifications",
     derivedFrom: "From", model: "model reconstruction", stated: "stated by the author", uncertainAttribution: "attribution uncertain", rule: "rule application", implication: "implication",
@@ -35,8 +36,10 @@ const LABELS = {
   },
 };
 
-/** Kinds shown as their own numbered line (by title); the rest stay in the file. */
-const LISTED = new Set(["analogy", "thought_experiment", "objection", "reply"]);
+/** Kinds shown as their own numbered line (by title). */
+const LISTED = new Set(["analogy", "thought_experiment"]);
+/** Kinds listed in the file under the step they target. */
+const ARGUED = ["objection", "reply"];
 const flat = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim();
 
 export type Line = { number: number; step?: Obj; material?: Obj };
@@ -57,10 +60,10 @@ export function argumentLines(result: Obj): Line[] {
   for (const material of result.supportingMaterial.filter((m: Obj) => LISTED.has(m.kind))) {
     const at = lines.findIndex(line => line.step && material.targetStepIds.includes(line.step.id));
     if (at < 0) { lines.push({ material }); continue; }
-    // Beside a premise it illustrates; just before a conclusion it argues about.
+    // After a premise it illustrates; just before a conclusion it bears on.
     const target = lines[at].step!;
     let position = into(target.id).length ? at : at + 1;
-    while (position < lines.length && lines[position].material && !into(target.id).length) position++;
+    while (!into(target.id).length && position < lines.length && lines[position].material) position++;
     lines.splice(position, 0, { material });
   }
   return lines.map((line, i) => ({ number: i + 1, ...line }));
@@ -119,6 +122,12 @@ export function draftMarkdown(result: Obj, options: { language: Language; source
     return [`# ${t.incomplete}: ${options.sourceName}`, "", `## ${t.limits}`, "", flat(result.limits), "", `## ${t.scope}`, "", flat(result.scope), ...footer].join("\n") + "\n";
   const lines = argumentLines(result), at = numbers(lines);
   const indent = (text: string) => `   ${text}`;
+  // Each objection or reply sits under the last-numbered step it targets (usually the conclusion).
+  const argued = new Map<string, Obj[]>();
+  for (const m of result.supportingMaterial.filter((m: Obj) => ARGUED.includes(m.kind))) {
+    const home = [...m.targetStepIds].sort((a: string, b: string) => (at.get(b) ?? 0) - (at.get(a) ?? 0))[0];
+    argued.set(home, [...(argued.get(home) ?? []), m]);
+  }
   const out = [`# ${t.title} (${t.unreviewed}): ${options.sourceName}`, "", t.note, "",
     `**${t.problem}.** ${flat(result.problem.statement)}`, ...passages(result.problem).map(p => p), "",
     `## ${t.limits}`, "", flat(result.limits), "", `## ${t.argument}`, ""];
@@ -145,8 +154,13 @@ export function draftMarkdown(result: Obj, options: { language: Language; source
     for (const condition of step.conditions ?? []) out.push(indent(`- ${t.conditions}: ${flat(condition)}`));
     for (const q of step.qualifications ?? []) out.push(indent(`- ${t.qualifications}: ${flat(q)}`));
     out.push(...passages(step).map(indent));
+    for (const kind of ARGUED) for (const m of (argued.get(step.id) ?? []).filter(m => m.kind === kind)) {
+      const also = m.targetStepIds.length > 1 ? ` (→ ${m.targetStepIds.map((id: string) => at.get(id)).sort((a: number, b: number) => a - b).join(", ")})` : "";
+      out.push(indent(`- ${t.kinds[m.kind]}: ${flat(m.title ?? "")}${also}: ${flat(m.summary)}`));
+      out.push(...passages(m).map(text => indent(indent(text))));
+    }
   }
-  const rest = result.supportingMaterial.filter((m: Obj) => !LISTED.has(m.kind));
+  const rest = result.supportingMaterial.filter((m: Obj) => !LISTED.has(m.kind) && !ARGUED.includes(m.kind));
   if (rest.length) {
     out.push("", `## ${t.other}`, "");
     for (const m of rest) {

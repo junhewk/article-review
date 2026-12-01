@@ -106,12 +106,13 @@ test("a draft reads the source through the core, saves readable views and can be
   assert.deepEqual(Object.keys(saved.outputs).sort(), ["json", "markdown"]);
   assert.match(saved.summary, /^\*\*Argument reconstruction draft\*\* \(unreviewed\)\n\nProblem: Which safety measure/);
   assert.match(saved.summary, /\n\d+\. ∴ Synthetic substantive claim C \[conclusion\] ← 1, 2\n/);
-  assert.match(saved.summary, /\n\d+\. \(Reply\) Reply on the limitation\n/);
+  assert.equal(saved.summary.includes("Reply on the limitation"), false, "objections and replies stay in the file");
   assert.ok(saved.summary.endsWith(saved.outputs.markdown));
   const markdown = fs.readFileSync(saved.outputs.markdown, "utf8");
   assert.match(markdown, /^# Argument reconstruction draft \(unreviewed\): paper\.md/);
   assert.match(markdown, /- Condition: The outcome can be prevented ← 1/);
   assert.match(markdown, /\n   > Public synthetic safety example/);
+  assert.match(markdown, /Synthetic substantive claim C[^]*\n   - Reply: Reply on the limitation: The author's reply retains a limitation\n/);
   for (const output of Object.values<string>(saved.outputs)) assert.equal(fs.statSync(output).mode & 0o077, 0);
   const again = await server.call("draft_submit", { draft_dir: start.draft_dir, ...draft(ids, "Revised claim") });
   assert.equal(again.submission, 2);
@@ -186,15 +187,15 @@ test("the summary lists one line per item, premises before what they support, na
   assert.equal(summary, [
     "**논증 재구성 초안** (검토 전)", "", "문제: 무엇을 해야 하는가?", "",
     "1. 첫 전제다 [가치 평가]", "2. (사고 실험) 구명보트 사고 실험", "3. ∴ 소결이다 [소결] ← 1",
-    "4. 보충 전제다 [사실 · 보충]", "5. (응답) 비용 반론에 대한 응답", "6. ∴ 결론이다 [결론] ← 3, 4 (모델 재구성)",
-    "7. ∴ 함축이다 [함축] ← 6", "", "전체(조건, 연결 설명, 반론과 응답, 원문 구절, 한계): /tmp/draft.md"].join("\n"));
-  assert.equal(argumentLines(result).length, 7);
+    "4. 보충 전제다 [사실 · 보충]", "5. ∴ 결론이다 [결론] ← 3, 4 (모델 재구성)",
+    "6. ∴ 함축이다 [함축] ← 5", "", "전체(도출 설명, 조건, 반론과 응답, 원문 구절, 한계): /tmp/draft.md"].join("\n"));
+  assert.equal(argumentLines(result).length, 6);
   const markdown = draftMarkdown(result, { language: "ko", sourceName: "x.pdf", sourceSha256: "0".repeat(64), generated: "now" });
   assert.match(markdown, /## 그 밖의 첨부 자료\n\n- \(정의\) 정의 → 1: 파일에만/);
-  assert.match(markdown, /도출 3, 4 \(모델 재구성\): why l2/);
+  assert.match(markdown, /도출 3, 4 \(모델 재구성\): why l2\n   - 응답: 비용 반론에 대한 응답: 긴 응답\n/);
   // A cycle does not loop forever; the draft's own order is kept.
   const cyclic = { ...result, connections: [...result.connections, link("l4", ["c"], "a")] };
-  assert.equal(argumentLines(cyclic).length, 7);
+  assert.equal(argumentLines(cyclic).length, 6);
 });
 
 test("the schema check names the failing path", () => {

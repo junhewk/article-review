@@ -8,7 +8,7 @@ import { sourceReadingGroups, readingDirectory, readSourceGroup, resolveSourceSe
 type Obj = Record<string, any>;
 export const BACKBONE_VERSION = "argument-draft-3";
 /** Capacities of one draft's records (schema limits, not quotas). */
-export const BACKBONE_LIMITS = { steps: 16, connections: 32, supportingMaterial: 32 } as const;
+export const BACKBONE_LIMITS = { steps: 16, connections: 32, supportingMaterial: 12 } as const;
 const text = (maxLength: number) => ({ type: "string", minLength: 1, maxLength });
 const ident = text(80);
 const array = (items: Obj, maxItems: number) => ({ type: "array", items, maxItems });
@@ -98,14 +98,15 @@ Do not replace an application conclusion with another statement that the princip
 Do not turn every fact, definition, illustration, paragraph or local conclusion into a separate step.
 Write the problem and every premise and conclusion as ONE LINE: a single plain sentence of at most
 120 characters (240 in English), like a standard-form reconstruction. Detail belongs in conditions,
-qualifications or supportingMaterial. A good draft usually has about 8 to 15 steps in reasoning order.
+qualifications or supportingMaterial. A good draft usually has about 8 to 12 steps in reasoning order.
 Use one main conclusion and intermediate
 conclusions where a real inferential transition needs them. Each connection lists ALL premises
 used jointly; separate connections remain separate. The bounds are capacities, not quotas.
 Attach examples, analogies, thought experiments, definitions, objections, replies and contextual
-detail as supportingMaterial linked to the steps they bear on. Give each a title of a few words
-(thought experiments, analogies, objections and replies are shown by title as one line beside
-those steps; attach the ones the argument relies on, not every illustration) and explain its role in the summary;
+detail as supportingMaterial linked to the steps they bear on, at most 12 in all. Give each a
+title of a few words in the draft language and explain its role in the summary. Thought experiments
+and analogies are shown by title as numbered lines beside those steps: attach only the few the
+argument relies on, usually three or four. Objections and replies go under the step they target;
 do not silently discard a relevant objection. Defenses against objections normally belong there,
 not as successive main conclusions. Necessary substantive premises remain in the main chain.
 The main claim may have later implications: mark their connections implication. Never reverse an
@@ -186,24 +187,6 @@ export function validateBackbone(document: Obj, result: Obj): void {
       throw new CorrectableToolInput("Attach supporting material to existing main steps");
     checkEvidence(m, true);
   }
-  const reachesMain = new Set([result.mainConclusionId]);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const e of edges) if (reachesMain.has(e.to)) for (const id of e.from) if (!reachesMain.has(id)) {
-      reachesMain.add(id); changed = true;
-    }
-  }
-  const implications = new Set([result.mainConclusionId]);
-  changed = true;
-  while (changed) {
-    changed = false;
-    for (const e of edges) if (e.inference.kind === "implication" && e.from.some((id: string) => implications.has(id)) && !implications.has(e.to)) {
-      implications.add(e.to); changed = true;
-    }
-  }
-  if (steps.some(s => !reachesMain.has(s.id) && !implications.has(s.id)) || !edges.some(e => e.to === result.mainConclusionId))
-    throw new CorrectableToolInput("Every main step must lead to the main claim or follow it as an explicit implication; attach incidental context separately");
 }
 
 export function backboneTool(document: Obj, state: BackboneState, name: string, params: Obj, language = "ko") {

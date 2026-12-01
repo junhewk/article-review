@@ -22,8 +22,9 @@ whether the reconstruction is right.
 5. Call `draft_submit` with the whole draft. Write the problem and every premise and conclusion
    as one line (a single sentence, at most 120 characters; 240 in English) and give each
    supporting material a short `title`; details go in conditions, qualifications or the
-   material's `summary`. Use only `selectionIds` that `draft_read_group` issued in this draft.
-   Steps, connections and supporting material have capacities (16/32/32).
+   material's `summary`. Attach only the few thought experiments and analogies the argument relies
+   on. Use only `selectionIds` that `draft_read_group` issued in this draft. Steps, connections and
+   supporting material have capacities (16/32/12).
 6. If a call is rejected, its `error` says what to fix; fix it and call again. Nothing ends the
    draft. Submitting again replaces the saved files.
 7. If the source cannot support a usable draft, `draft_finish_incomplete` records why.
@@ -34,12 +35,13 @@ this skill keeps that reading out of the main conversation.
 ## Outputs
 
 `draft_submit` returns `summary`: one numbered line per premise, conclusion and named thought
-experiment, analogy, objection or reply, premises first. A conclusion is marked `∴` with the lines it rests on
-(`← 1, 2, 4`). Show `summary` to the user exactly as returned (it is plain text that also reads as
+experiment or analogy, premises first. A conclusion is marked `∴` with the lines it rests on
+(`← 1, 2, 4`). Objections and replies are not in the summary. Show `summary` to the user exactly as returned (it is plain text that also reads as
 markdown) and do not expand it in the conversation. Point to the full draft instead:
 
-- `draft.md`: the same lines with each conclusion's derivation, conditions, qualifications,
-  attached material, exact source passages, limits and scope.
+- `draft.md`: the same lines with each conclusion's derivation, conditions, qualifications, the
+  objections and replies aimed at it, other attached material, exact source passages, limits and
+  scope.
 - `backbone.json`: the full record.
 
 Drafts live in `<work_dir>/argument/draft-N/`; a new `draft_start` makes another.
