@@ -5,7 +5,7 @@ description: Draft a source-linked reconstruction of a paper's main argument (ë…
 
 # Argument draft
 
-The articlereviewer tools read a local source through bounded windows and save a draft of the
+The article-review tools read a local source through bounded windows and save a draft of the
 author's main argument in premise-conclusion form: one-line propositions, joint connections,
 conditions, qualifications and named examples or objections, each tied to exact source passages. The server resolves every
 quotation from the selectors it issued and checks IDs, links and capacities. It does not judge
@@ -53,5 +53,5 @@ Drafts live in `<work_dir>/argument/draft-N/`; a new `draft_start` makes another
 
 The source text goes to the model running this agent.
 
-Tool names here are the articlereviewer MCP server's. Some agents show them with a prefix, such as
-`mcp__articlereviewer__open_source`.
+Tool names here are the article-review MCP server's. Some agents show them with a prefix, such as
+`mcp__article-review__open_source`.

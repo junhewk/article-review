@@ -5,7 +5,7 @@ description: Check whether a local manuscript's claims match the works they cite
 
 # Citation-content check (experimental)
 
-The articlereviewer tools run the citation check in three stages, which you drive. In each stage the
+The article-review tools run the citation check in three stages, which you drive. In each stage the
 task's contract and the packaged `reference-review` skill govern the tools.
 
 1. **Index.** Read the manuscript and link each exact citing claim to its bibliography entries
@@ -57,5 +57,5 @@ it. `citations/report.md` in the work folder shows each link's claim, references
 Lookups send bibliography details and identifiers to those APIs. The manuscript text goes to the
 model running this agent.
 
-Tool names here are the articlereviewer MCP server's. Some agents show them with a prefix, such as
-`mcp__articlereviewer__open_source`.
+Tool names here are the article-review MCP server's. Some agents show them with a prefix, such as
+`mcp__article-review__open_source`.

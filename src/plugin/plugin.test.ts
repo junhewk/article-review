@@ -17,7 +17,7 @@ const SOURCE = [
 ].join("\n\n");
 
 function setup(t: { after: (fn: () => void) => void }, text = SOURCE, name = "paper.md") {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "articlereviewer-plugin-")));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "article-review-plugin-")));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, name);
   fs.writeFileSync(file, text);
@@ -59,7 +59,7 @@ function draft(ids: string[], statement = "Synthetic substantive claim") {
 test("open_source makes one work folder beside the source, reuses it, and keeps an old one when the file changes", async t => {
   const { root, file, server } = setup(t);
   const first = await server.call("open_source", { path: file });
-  assert.equal(first.work_dir, path.join(root, "paper.md.articlereviewer"));
+  assert.equal(first.work_dir, path.join(root, "paper.md.article-review"));
   assert.equal(first.source.format, "markdown");
   assert.equal(fs.statSync(first.work_dir).mode & 0o077, 0);
   const again = await server.call("open_source", { path: "paper.md" });
@@ -68,7 +68,7 @@ test("open_source makes one work folder beside the source, reuses it, and keeps 
   fs.appendFileSync(file, "\n\nA later synthetic paragraph.");
   const changed = await server.call("open_source", { path: file });
   assert.equal(changed.work_dir, first.work_dir);
-  assert.match(changed.archived_previous, /paper\.md\.articlereviewer-[0-9a-f]{8}$/);
+  assert.match(changed.archived_previous, /paper\.md\.article-review-[0-9a-f]{8}$/);
   assert.ok(fs.existsSync(path.join(changed.archived_previous, "source.json")));
   assert.notEqual(changed.source.sha256, first.source.sha256);
   fs.writeFileSync(path.join(root, "paper.xyz"), "x");
@@ -250,7 +250,7 @@ test("the MCP surface lists every tool once and returns rejections as tool error
   const { file, server } = setup(t);
   const init: any = await handle(server, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } });
   assert.equal(init.result.protocolVersion, "2025-03-26");
-  assert.equal(init.result.serverInfo.name, "articlereviewer");
+  assert.equal(init.result.serverInfo.name, "article-review");
   assert.equal(await handle(server, { jsonrpc: "2.0", method: "notifications/initialized" }), null);
   const list: any = await handle(server, { jsonrpc: "2.0", id: 2, method: "tools/list" });
   const names = list.result.tools.map((tool: any) => tool.name);

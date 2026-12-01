@@ -1,6 +1,6 @@
 /**
  * The plugin's MCP server over stdio (newline-delimited JSON-RPC), bundled with the kernels into
- * server/articlereviewer.mjs (the articlereviewer command's `mcp`) by scripts/build.mts. pdf.js's data files and the review skills'
+ * server/article-review.mjs (the article-review command's `mcp`) by scripts/build.mts. pdf.js's data files and the review skills'
  * texts ship beside the bundle. No model is called; the only network use is the reference checks' fixed
  * scholarly APIs (network.ts).
  */

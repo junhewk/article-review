@@ -1,8 +1,8 @@
 /**
  * Build the plugin's MCP server:  corepack pnpm build  (node --import tsx scripts/build.mts)
  *
- * Bundles the articlereviewer command (src/plugin/cli.ts: mcp, connect, remove) with the kernels into one
- * ES module, server/articlereviewer.mjs,
+ * Bundles the article-review command (src/plugin/cli.ts: mcp, connect, remove) with the kernels into one
+ * ES module, server/article-review.mjs,
  * beside pdf.js's data files (character maps, standard fonts, wasm decoders), the review skills'
  * texts (resources/) and the bundled packages' licences, so the plugin runs on plain Node 22 with no
  * install step. server/ is a build output: rebuild it after a change. The scan below fails the build
@@ -14,7 +14,7 @@ import { build } from "esbuild";
 
 const repo = path.resolve(import.meta.dirname, "..");
 const out = path.join(repo, "server");
-const entry = "articlereviewer.mjs";
+const entry = "article-review.mjs";
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
@@ -24,7 +24,7 @@ const result = await build({
   bundle: true, platform: "node", format: "esm", target: "node22", legalComments: "eof", metafile: true,
   // pdf.js reaches for an optional native canvas only when rendering; text extraction never loads it.
   external: ["@napi-rs/canvas", "canvas"],
-  banner: { js: "#!/usr/bin/env node\nimport { createRequire as __articlereviewerRequire } from \"node:module\"; const require = __articlereviewerRequire(import.meta.url);" },
+  banner: { js: "#!/usr/bin/env node\nimport { createRequire as __articleReviewRequire } from \"node:module\"; const require = __articleReviewRequire(import.meta.url);" },
 });
 
 fs.chmodSync(path.join(out, entry), 0o755);
@@ -52,16 +52,16 @@ for (const name of packages) {
   licences.push(`## ${name} ${meta.version} (${meta.license})\n\n${licence ? fs.readFileSync(path.join(root, licence), "utf8").trim() : "(no licence file in the package)"}\n`);
 }
 fs.writeFileSync(path.join(out, "THIRD_PARTY_LICENSES.md"),
-  "# Bundled third-party packages\n\nserver/articlereviewer.mjs and server/pdfjs-dist/ include the following packages.\n\n" + licences.join("\n"));
+  "# Bundled third-party packages\n\nserver/article-review.mjs and server/pdfjs-dist/ include the following packages.\n\n" + licences.join("\n"));
 
 const forbidden: Array<[string, RegExp]> = [
   ["private-network address", /\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b/],
   ["local home path", /\/Users\/[a-z][\w-]*\/|\/home\/[a-z][\w-]*\//],
 ];
 // A maintainer's own host names stay out of this public file: one regular expression per line in
-// the untracked .private-patterns file (or ARTICLEREVIEWER_PRIVATE_PATTERNS, newline-separated).
+// the untracked .private-patterns file (or ARTICLE_REVIEW_PRIVATE_PATTERNS, newline-separated).
 const privateFile = path.join(repo, ".private-patterns");
-const privateLines = [process.env.ARTICLEREVIEWER_PRIVATE_PATTERNS ?? "", fs.existsSync(privateFile) ? fs.readFileSync(privateFile, "utf8") : ""]
+const privateLines = [process.env.ARTICLE_REVIEW_PRIVATE_PATTERNS ?? "", fs.existsSync(privateFile) ? fs.readFileSync(privateFile, "utf8") : ""]
   .join("\n").split("\n").map(line => line.trim()).filter(line => line && !line.startsWith("#"));
 for (const line of privateLines) forbidden.push(["private pattern", new RegExp(line, "i")]);
 const scanned = [path.join(out, entry), ...fs.readdirSync(path.join(out, "resources"), { recursive: true, withFileTypes: true })

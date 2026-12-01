@@ -18,13 +18,13 @@ const edit = (file: string, change: (data: any) => void) => {
   fs.writeFileSync(full, JSON.stringify(data, null, 2) + "\n");
   console.log(`${file}: ${version}`);
 };
-const pin = (args: string[]) => args.map(arg => arg.startsWith("articlereviewer@") ? `articlereviewer@${version}` : arg);
+const pin = (args: string[]) => args.map(arg => arg.startsWith("article-review@") ? `article-review@${version}` : arg);
 edit("package.json", data => { data.version = version; });
-edit("plugins/articlereviewer/.claude-plugin/plugin.json", data => {
+edit("plugins/article-review/.claude-plugin/plugin.json", data => {
   data.version = version;
-  data.mcpServers.articlereviewer.args = pin(data.mcpServers.articlereviewer.args);
+  data.mcpServers["article-review"].args = pin(data.mcpServers["article-review"].args);
 });
-edit("plugins/articlereviewer/.codex-plugin/plugin.json", data => { data.version = version; });
-edit("plugins/articlereviewer/.codex-plugin/mcp.json", data => {
-  data.mcpServers.articlereviewer.args = pin(data.mcpServers.articlereviewer.args);
+edit("plugins/article-review/.codex-plugin/plugin.json", data => { data.version = version; });
+edit("plugins/article-review/.codex-plugin/mcp.json", data => {
+  data.mcpServers["article-review"].args = pin(data.mcpServers["article-review"].args);
 });

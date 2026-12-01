@@ -947,7 +947,7 @@ async function send(req: unknown): Promise<Obj> {
   last.set(slot, clock.now());
   const headers: Record<string, string> = {
     Accept: "application/json, application/atom+xml, application/xml",
-    "User-Agent": "articlereviewer/0.1",
+    "User-Agent": "article-review/0.1",
   };
   let params: [string, string][] | null = null;
   if (provider === "unpaywall") {

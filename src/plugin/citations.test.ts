@@ -34,7 +34,7 @@ const rejected = async (promise: Promise<unknown>) => {
 };
 
 test("a citation check: index, prepare with server-side lookups, a checkpoint answered, and a report", async t => {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "articlereviewer-citations-")));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "article-review-citations-")));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, "note.md");
   fs.writeFileSync(file, MANUSCRIPT);

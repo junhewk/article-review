@@ -1,4 +1,4 @@
-# articlereviewer
+# article-review
 
 An agent plugin for reading a scholarly article against its own text. It gives your agent
 (Claude Code, Codex, pi, Hermes, DeepSeek Harness or any MCP client) source-linked tools over a
@@ -19,22 +19,22 @@ Needs Node 22 or later (the server runs with `npx`). Nothing to build.
 
 | Agent | Install |
 | --- | --- |
-| Claude Code | `/plugin marketplace add junhewk/articlereviewer`, then `/plugin install articlereviewer@articlereviewer` |
-| Codex | `codex plugin marketplace add junhewk/articlereviewer`, then `codex plugin add articlereviewer@articlereviewer` |
-| pi | `npx -y articlereviewer connect pi` |
-| Hermes | `npx -y articlereviewer connect hermes` |
-| DeepSeek Harness | `npx -y articlereviewer connect dsh` |
-| Any other MCP client | server command `npx -y articlereviewer@0.1.0 mcp`; skills in `plugins/articlereviewer/skills/` |
+| Claude Code | `/plugin marketplace add junhewk/article-review`, then `/plugin install article-review@article-review` |
+| Codex | `codex plugin marketplace add junhewk/article-review`, then `codex plugin add article-review@article-review` |
+| pi | `npx -y article-review connect pi` |
+| Hermes | `npx -y article-review connect hermes` |
+| DeepSeek Harness | `npx -y article-review connect dsh` |
+| Any other MCP client | server command `npx -y article-review@0.1.0 mcp`; skills in `plugins/article-review/skills/` |
 
 The `connect` command is for agents that do not read Claude Code or Codex plugins.
 
 - **What it changes:** it adds the MCP server to the agent's own config (`~/.pi/agent/mcp.json`,
   `~/.hermes/config.yaml`, `~/.dsh/cordis.patch.yml`) and copies the skills as
-  `articlereviewer-*`. Only articlereviewer's own entries are touched; comments and other servers
+  `article-review-*`. Only article-review's own entries are touched; comments and other servers
   are kept.
-- **Backups:** the previous config is saved under `~/.articlereviewer/backups/`.
+- **Backups:** the previous config is saved under `~/.article-review/backups/`.
 - **Previewing and undoing:** `--dry-run` shows the changes without making them, and
-  `npx -y articlereviewer remove <agent>` undoes them.
+  `npx -y article-review remove <agent>` undoes them.
 
 Start a new agent session after installing.
 
@@ -153,10 +153,10 @@ Full report (claims, reasons, component evidence, source passages): …/citation
 
 ### Files
 
-`open_source` parses the file and creates one work folder beside it, `<file>.articlereviewer/`:
+`open_source` parses the file and creates one work folder beside it, `<file>.article-review/`:
 
 ```text
-paper.pdf.articlereviewer/
+paper.pdf.article-review/
   source.json                  path, hash, format
   structure.md, structure.json every block's part; the agent's corrections
   argument/draft-N/            draft.md, backbone.json, session.json
@@ -218,18 +218,18 @@ Nothing here certifies an article's logic or science or replaces the reader's ju
 corepack pnpm install
 corepack pnpm typecheck
 corepack pnpm test           # kernel, plugin, connect and release-consistency tests
-corepack pnpm build          # server/: the articlereviewer command, pdf.js data, skill texts, licences
-node server/articlereviewer.mjs connect hermes --local   # register this checkout's build with an agent
+corepack pnpm build          # server/: the article-review command, pdf.js data, skill texts, licences
+node server/article-review.mjs connect hermes --local   # register this checkout's build with an agent
 ```
 
 `src/core/` holds the review kernels and `src/plugin/` the MCP host, the summaries and report files,
-and the `articlereviewer` command. `plugins/articlereviewer/` is the Claude Code and Codex plugin,
+and the `article-review` command. `plugins/article-review/` is the Claude Code and Codex plugin,
 and its `skills/` are the skills every agent receives. See [docs/design.md](docs/design.md) for
 where rules live and how the tests relate to the original Python core.
 
 **Releasing:**
 
-1. `corepack pnpm version:set X.Y.Z` updates package.json and every pinned `articlereviewer@X.Y.Z`.
+1. `corepack pnpm version:set X.Y.Z` updates package.json and every pinned `article-review@X.Y.Z`.
 2. Commit, then tag and push `vX.Y.Z`.
 3. The release workflow tests the build, publishes to npm with provenance (the `NPM_TOKEN`
    secret) and creates the GitHub release.

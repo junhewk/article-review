@@ -1,14 +1,14 @@
 {
-  "name": "articlereviewer",
+  "name": "article-review",
   "interface": {
-    "displayName": "articlereviewer"
+    "displayName": "article-review"
   },
   "plugins": [
     {
-      "name": "articlereviewer",
+      "name": "article-review",
       "source": {
         "source": "local",
-        "path": "./plugins/articlereviewer"
+        "path": "./plugins/article-review"
       },
       "policy": {
         "installation": "AVAILABLE",

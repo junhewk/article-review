@@ -1,11 +1,11 @@
 {
   "mcpServers": {
-    "articlereviewer": {
+    "article-review": {
       "type": "stdio",
       "command": "npx",
       "args": [
         "-y",
-        "articlereviewer@0.1.0",
+        "article-review@0.1.0",
         "mcp"
       ],
       "tool_timeout_sec": 120

@@ -27,7 +27,7 @@ const crossref = (doi: string, title: string, family: string, year: number) => (
 }) as unknown as Fetch;
 
 function setup(t: { after: (fn: () => void) => void }) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "articlereviewer-references-")));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "article-review-references-")));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, "note.md");
   fs.writeFileSync(file, MANUSCRIPT);

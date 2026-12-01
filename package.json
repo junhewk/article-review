@@ -1,14 +1,14 @@
 {
-  "name": "articlereviewer",
+  "name": "article-review",
   "version": "0.1.0",
   "description": "An agent plugin (MCP server and skills) for source-linked reading of local scholarly articles: argument draft, section and methodology review, reference and citation checks.",
   "license": "MIT",
   "author": "Junhewk Kim",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/junhewk/articlereviewer.git"
+    "url": "git+https://github.com/junhewk/article-review.git"
   },
-  "homepage": "https://github.com/junhewk/articlereviewer#readme",
+  "homepage": "https://github.com/junhewk/article-review#readme",
   "keywords": [
     "mcp",
     "mcp-server",
@@ -29,11 +29,11 @@
     "node": ">=22"
   },
   "bin": {
-    "articlereviewer": "server/articlereviewer.mjs"
+    "article-review": "server/article-review.mjs"
   },
   "files": [
     "server/",
-    "plugins/articlereviewer/skills/",
+    "plugins/article-review/skills/",
     "README.md",
     "LICENSE"
   ],

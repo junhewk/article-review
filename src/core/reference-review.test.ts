@@ -513,7 +513,7 @@ test("evidence selections and source navigation match Python", async () => {
     const skill = referenceSkill(language as any), bytes = fs.readFileSync(path.join(repo, "src/core/resources/skills/reference-review", file));
     assert.equal(skill.content, bytes.toString("utf8"));
     assert.equal(skill.sha256, createHash("sha256").update(bytes).digest("hex"));
-    assert.equal(skill.filePath, `/articlereviewer/skills/reference-review/${file}`);
+    assert.equal(skill.filePath, `/article-review/skills/reference-review/${file}`);
   }
 });
 

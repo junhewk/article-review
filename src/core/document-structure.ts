@@ -1,6 +1,6 @@
 /**
  * Where a document's parts are: headings, the abstract, the body, notes, the bibliography and page
- * furniture. Every module reads this one structure (articlereviewer's own; the Python core found
+ * furniture. Every module reads this one structure (article-review's own; the Python core found
  * parts by their labels alone). It is decided from what each format gives and from the text's
  * form, with the usual labels as one signal among several, and the agent can correct it.
  *

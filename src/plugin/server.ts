@@ -7,7 +7,7 @@ import { PassageModule } from "./passages.ts";
 import { CitationsModule } from "./citations.ts";
 import { packageVersion } from "./package.ts";
 
-export const SERVER_NAME = "articlereviewer";
+export const SERVER_NAME = "article-review";
 export const SERVER_VERSION = packageVersion();
 
 export class Server {

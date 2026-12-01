@@ -5,7 +5,7 @@ description: Check a local manuscript's references (참고문헌 점검): biblio
 
 # Reference check
 
-The articlereviewer tools parse the source's bibliography and check it in two layers.
+The article-review tools parse the source's bibliography and check it in two layers.
 
 - **Format and consistency** (`references_check`): numbering, in-text citations without an entry,
   entries never cited, duplicates and DOI syntax. No network request.
@@ -42,5 +42,5 @@ same value to every call, `open_source` included.
 
 Lookups send bibliography text or DOIs to Crossref or OpenAlex.
 
-Tool names here are the articlereviewer MCP server's. Some agents show them with a prefix, such as
-`mcp__articlereviewer__open_source`.
+Tool names here are the article-review MCP server's. Some agents show them with a prefix, such as
+`mcp__article-review__open_source`.

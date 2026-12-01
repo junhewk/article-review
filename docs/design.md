@@ -78,20 +78,20 @@ and HWPX fixtures, and stubbed scholarly replies. No test reaches the network.
 
 ## Distribution
 
-One npm package, `articlereviewer`, carries everything needed at run time:
+One npm package, `article-review`, carries everything needed at run time:
 
-- the bundled command `server/articlereviewer.mjs`;
+- the bundled command `server/article-review.mjs`;
 - pdf.js data;
 - the skill texts;
 - third-party licences.
 
 It has no dependencies. It is built in CI and never committed. Each agent reaches it this way:
 
-- **Claude Code and Codex** install `plugins/articlereviewer/` from the repository's marketplaces
+- **Claude Code and Codex** install `plugins/article-review/` from the repository's marketplaces
   (`.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`). The plugin launches
-  `npx -y articlereviewer@<pinned version> mcp`.
+  `npx -y article-review@<pinned version> mcp`.
 - **pi, Hermes and DeepSeek Harness** get the same command written into their own config by
-  `articlereviewer connect`, and the skills copied as `articlereviewer-*` folders carrying a
+  `article-review connect`, and the skills copied as `article-review-*` folders carrying a
   marker file.
 - **Any other MCP client** runs the same command.
 

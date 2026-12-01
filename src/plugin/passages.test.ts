@@ -15,7 +15,7 @@ const MANUSCRIPT = [
 ].join("\n\n");
 
 function setup(t: { after: (fn: () => void) => void }) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "articlereviewer-review-")));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "article-review-review-")));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, "paper.md");
   fs.writeFileSync(file, MANUSCRIPT);
@@ -30,7 +30,7 @@ test("section review: units in any order, reopening, labelled candidates and a r
   const { file, server } = setup(t);
   const { work_dir } = await server.call("open_source", { path: file });
   const start = await server.call("section_start", { work_dir, language: "en" });
-  assert.match(start.review_dir, /paper\.md\.articlereviewer\/section$/);
+  assert.match(start.review_dir, /paper\.md\.article-review\/section$/);
   assert.equal(start.units.length, 2);
   const [, argument] = start.units;
   // The later unit first.

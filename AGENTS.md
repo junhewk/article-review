@@ -1,4 +1,4 @@
-# articlereviewer
+# article-review
 
 An agent plugin (skills + one local MCP server) for reading scholarly articles against their
 source: an argument draft, section review, methodology review, reference checks and a citation
@@ -13,10 +13,10 @@ does not import from, point at, or change that repository or `../hermes-review`.
 - `src/core/`: review kernels and readers. Rules live here; the plugin host calls them and never
   re-implements one.
 - `src/document-plugins/`: the DOC, HWP and HWPX readers.
-- `src/plugin/`: the MCP server, one module per review, and the `articlereviewer` command
+- `src/plugin/`: the MCP server, one module per review, and the `article-review` command
   (`mcp`, `connect`, `remove`).
-- `plugins/articlereviewer/`: the Claude Code and Codex plugin (it launches
-  `npx -y articlereviewer@<version> mcp`); its `skills/` go to every agent.
+- `plugins/article-review/`: the Claude Code and Codex plugin (it launches
+  `npx -y article-review@<version> mcp`); its `skills/` go to every agent.
   `src/core/resources/skills/` holds the skills packaged into contracts.
 - `server/`: build output of `corepack pnpm build`, published in the npm package; git-ignored.
 - One version is pinned in package.json, both plugin manifests and the npx args. Change it only
@@ -61,4 +61,4 @@ does not import from, point at, or change that repository or `../hermes-review`.
 - `connect` edits other agents' config files: keep it to our own entries, back up first, and test
   it with temporary homes (HOME, PI_CODING_AGENT_DIR, HERMES_HOME, DSH_HOME), never the real ones.
 - Checks: `corepack pnpm typecheck`; `corepack pnpm test`; `corepack pnpm build`;
-  `claude plugin validate plugins/articlereviewer`.
+  `claude plugin validate plugins/article-review`.

@@ -6,7 +6,7 @@ node_modules/
 # Build output of `pnpm build` (the bundled MCP server and its data files).
 server/
 # Work folders the plugin writes beside a source file.
-*.articlereviewer/
+*.article-review/
 # Private patterns the build refuses to bundle (one regular expression per line).
 .private-patterns
 # npm pack output.

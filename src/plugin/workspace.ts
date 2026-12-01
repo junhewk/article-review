@@ -26,7 +26,7 @@ export const SOURCE_EXTENSIONS = [...SUPPORTED_EXTENSIONS, ...Object.keys(READER
 const SOURCE = "source.json";
 const STRUCTURE = "structure.json";
 const STRUCTURE_FILE = "structure.md";
-const SUFFIX = ".articlereviewer";
+const SUFFIX = ".article-review";
 type StructureRecord = { version: string; sha256: string; corrections: Correction[] };
 
 /** Parse a source file with the reader its extension names. */
@@ -36,7 +36,7 @@ export async function openSource(file: string): Promise<Document> {
     throw new ToolError(`Unsupported source format; use one of ${SOURCE_EXTENSIONS.join(", ")}`);
   try {
     if (!reader) return await openDocument(file);
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "articlereviewer-"));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "article-review-"));
     try {
       const parsed = await reader.parse(file, { scratch });
       return openParsedDocument(file, parsed.format, parsed.blocks, parsed.warnings, parsed.parser, parsed.pageCount ?? null);
@@ -153,7 +153,7 @@ export class Workspace implements Module {
   private record(dir: string, required = true): SourceRecord | null {
     const file = path.join(dir, SOURCE);
     if (!fs.existsSync(file)) {
-      if (required) throw new ToolError("No articlereviewer work folder here; call open_source first");
+      if (required) throw new ToolError("No article-review work folder here; call open_source first");
       return null;
     }
     return readJson(file);

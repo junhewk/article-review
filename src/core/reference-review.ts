@@ -295,7 +295,7 @@ export async function referenceLookupFetch(document: Obj, state: Obj, lookupId: 
   const item = exactLookup(document, state, lookupId, url);
   try {
     const response = await fetchFn(item.url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(15000),
-      headers: { Accept: "application/json", "User-Agent": "articlereviewer/0.1 (metadata lookup)" } });
+      headers: { Accept: "application/json", "User-Agent": "article-review/0.1 (metadata lookup)" } });
     raiseForStatus(response, item.url);
     const payload = await response.json();
     return referenceLookupResult(document, state, lookupId, url, note, payload);

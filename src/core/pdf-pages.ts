@@ -1,6 +1,6 @@
 /**
  * What a printed page adds around the running text, read from layout and typography. This is
- * articlereviewer's own pass (the Python core had none); the structure pass (pdf-structure.ts)
+ * article-review's own pass (the Python core had none); the structure pass (pdf-structure.ts)
  * then runs over what is left.
  *
  * - Page furniture: a short box (four to 120 characters) among a page's first two or last two that

@@ -1,9 +1,9 @@
 /**
  * Register the MCP server and copy the skills into agents that do not read Claude Code or Codex
  * plugins: pi, Hermes and DeepSeek Harness (dsh). Each agent's own config file is edited in place:
- * only the articlereviewer entry is added, replaced or removed; everything else is kept (YAML
- * comments included), and the previous file is backed up under ~/.articlereviewer/backups/.
- * Skills are copied as articlereviewer-<name>/ folders carrying a marker file, and only folders
+ * only the article-review entry is added, replaced or removed; everything else is kept (YAML
+ * comments included), and the previous file is backed up under ~/.article-review/backups/.
+ * Skills are copied as article-review-<name>/ folders carrying a marker file, and only folders
  * with that marker are ever replaced or removed.
  */
 import fs from "node:fs";
@@ -16,7 +16,7 @@ export const AGENTS = ["pi", "hermes", "dsh"] as const;
 export type Agent = (typeof AGENTS)[number];
 export const isAgent = (value: string): value is Agent => (AGENTS as readonly string[]).includes(value);
 
-const MARKER = ".articlereviewer";
+const MARKER = ".article-review";
 const DSH_CLIENT = "@deepseek-ai/dsh-mcp-client";
 
 export type Options = { env?: NodeJS.ProcessEnv; dryRun?: boolean; local?: boolean; platform?: NodeJS.Platform; now?: () => Date };
@@ -96,12 +96,12 @@ export function editDsh(text: string | null, entry: Entry | null): string {
 const EDIT: Record<Agent, (text: string | null, entry: Entry | null) => string> = { pi: editPi, hermes: editHermes, dsh: editDsh };
 
 const NEXT: Record<Agent, string> = {
-  pi: "Run /reload in pi (or start a new session). The tools appear as mcp__articlereviewer__*; the skills as /skill:articlereviewer-*.",
-  hermes: "Run /reload mcp in Hermes (or restart it). `hermes mcp test articlereviewer` checks the connection.",
+  pi: "Run /reload in pi (or start a new session). The tools appear as mcp__article-review__*; the skills as /skill:article-review-*.",
+  hermes: "Run /reload mcp in Hermes (or restart it). `hermes mcp test article-review` checks the connection.",
   dsh: "Start a new dsh session. The server is registered through the " + DSH_CLIENT + " plugin row; if dsh reports that plugin missing, add it to your profile.",
 };
 
-/** Our skills, renamed articlereviewer-<name> so they cannot collide with another skill. */
+/** Our skills, renamed article-review-<name> so they cannot collide with another skill. */
 function ourSkills(): Array<{ name: string; text: string }> {
   return fs.readdirSync(skillsDir(), { withFileTypes: true }).filter(d => d.isDirectory()).sort((a, b) => a.name.localeCompare(b.name)).map(d => {
     const text = fs.readFileSync(path.join(skillsDir(), d.name, "SKILL.md"), "utf8");
@@ -125,11 +125,11 @@ function plan(agent: Agent, install: boolean, options: Options): { changes: Chan
   else {
     if (before !== null) {
       const stamp = (options.now?.() ?? new Date()).toISOString().replace(/[:.]/g, "-");
-      const backup = path.join(homeOf(env), ".articlereviewer", "backups", `${agent}-${path.basename(where.config)}-${stamp}`);
+      const backup = path.join(homeOf(env), ".article-review", "backups", `${agent}-${path.basename(where.config)}-${stamp}`);
       changes.push({ path: backup, action: "backup", detail: where.config });
       steps.push(() => { fs.mkdirSync(path.dirname(backup), { recursive: true }); fs.copyFileSync(where.config, backup); });
     }
-    changes.push({ path: where.config, action: before === null ? "create" : "update", detail: install ? "articlereviewer MCP server" : "articlereviewer entry removed" });
+    changes.push({ path: where.config, action: before === null ? "create" : "update", detail: install ? "article-review MCP server" : "article-review entry removed" });
     steps.push(() => writeAtomic(where.config, after));
   }
   // The skills: only folders carrying our marker are replaced or removed.
@@ -137,13 +137,13 @@ function plan(agent: Agent, install: boolean, options: Options): { changes: Chan
   const ours = (name: string) => fs.existsSync(path.join(where.skills, name, MARKER));
   const wanted = install ? ourSkills() : [];
   for (const name of existing) if (!wanted.some(skill => skill.name === name)) {
-    if (!ours(name)) { changes.push({ path: path.join(where.skills, name), action: "skip", detail: "not installed by articlereviewer; left alone" }); continue; }
+    if (!ours(name)) { changes.push({ path: path.join(where.skills, name), action: "skip", detail: "not installed by article-review; left alone" }); continue; }
     changes.push({ path: path.join(where.skills, name), action: "remove" });
     steps.push(() => fs.rmSync(path.join(where.skills, name), { recursive: true, force: true }));
   }
   for (const skill of wanted) {
     const dir = path.join(where.skills, skill.name), present = fs.existsSync(dir);
-    if (present && !ours(skill.name)) { changes.push({ path: dir, action: "skip", detail: "a folder of this name exists and was not installed by articlereviewer" }); continue; }
+    if (present && !ours(skill.name)) { changes.push({ path: dir, action: "skip", detail: "a folder of this name exists and was not installed by article-review" }); continue; }
     const same = present && fs.existsSync(path.join(dir, "SKILL.md")) && fs.readFileSync(path.join(dir, "SKILL.md"), "utf8") === skill.text;
     changes.push({ path: dir, action: same ? "unchanged" : present ? "update" : "create" });
     if (!same) steps.push(() => {
@@ -168,5 +168,5 @@ export function connect(agent: Agent, options: Options = {}): Result {
 export function remove(agent: Agent, options: Options = {}): Result {
   const { changes, apply } = plan(agent, false, options);
   if (!options.dryRun) apply();
-  return { agent, dryRun: !!options.dryRun, changes, next: `articlereviewer is no longer registered with ${agent}.` };
+  return { agent, dryRun: !!options.dryRun, changes, next: `article-review is no longer registered with ${agent}.` };
 }

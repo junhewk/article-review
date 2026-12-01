@@ -25,7 +25,7 @@
  *   hyphen, the second is joined to it as lines are (Hangul with a space, as nothing marks a
  *   break inside a word there), and keeps the first one's place. A page
  *   number or running footer between them (ending in a digit, or a block of its own) stops it.
- * - With `typefaces` (articlereviewer's reading; Python had no such rule): a box is also a heading
+ * - With `typefaces` (article-review's reading; Python had no such rule): a box is also a heading
  *   when nearly all of it is set in one font other than the document's commonest, a font that sets
  *   under a fifth of the text (an italic or small-caps heading face, not a second body face), at
  *   no less than the body's size; it must start with a capital, a digit or an uncased letter, not

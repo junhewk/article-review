@@ -11,7 +11,7 @@ export class Resources {
   readText(relative: string): string { return fs.readFileSync(path.join(this.root, relative), "utf8"); }
   readBytes(relative: string): Buffer { return fs.readFileSync(path.join(this.root, relative)); }
   /** The fixed virtual path a skill's text goes by in a prompt; no local path leaves. */
-  location(relative: string): string { return "/articlereviewer/" + relative; }
+  location(relative: string): string { return "/article-review/" + relative; }
 }
 
 let current = new Resources(path.resolve(import.meta.dirname, "resources"));

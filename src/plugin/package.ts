@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export const PACKAGE_NAME = "articlereviewer";
+export const PACKAGE_NAME = "article-review";
 
 /** The folder holding this package's package.json, from the bundle (server/) or a checkout (src/plugin/). */
 export function packageRoot(from = import.meta.dirname): string {

@@ -125,7 +125,7 @@ test("the contract carries its system text, tools and packaged skill, ko and en"
     const bytes = fs.readFileSync(path.join(repo, "src/core/resources/skills/passage-review", file));
     assert.equal(skill.content, bytes.toString("utf8"));
     assert.equal(skill.sha256, createHash("sha256").update(bytes).digest("hex"));
-    assert.equal(skill.filePath, `/articlereviewer/skills/passage-review/${file}`);
+    assert.equal(skill.filePath, `/article-review/skills/passage-review/${file}`);
     assert.equal(skill.name, "passage-review");
   }
   // A caller cannot change the module's schemas through a reply.

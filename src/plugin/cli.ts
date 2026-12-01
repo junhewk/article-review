@@ -1,28 +1,28 @@
 /**
- * The articlereviewer command:
- *   articlereviewer mcp                           the MCP server on stdio (what agents launch)
- *   articlereviewer connect <agent> [--dry-run] [--local]
- *   articlereviewer remove <agent> [--dry-run]
+ * The article-review command:
+ *   article-review mcp                           the MCP server on stdio (what agents launch)
+ *   article-review connect <agent> [--dry-run] [--local]
+ *   article-review remove <agent> [--dry-run]
  */
 import { AGENTS, connect, isAgent, remove, type Result } from "./connect.ts";
 import { serve } from "./mcp.ts";
 import { packageVersion } from "./package.ts";
 
 const MARKETPLACE: Record<string, string> = {
-  "claude-code": "In Claude Code:\n  /plugin marketplace add junhewk/articlereviewer\n  /plugin install articlereviewer@articlereviewer",
-  codex: "In a terminal:\n  codex plugin marketplace add junhewk/articlereviewer\n  codex plugin add articlereviewer@articlereviewer",
+  "claude-code": "In Claude Code:\n  /plugin marketplace add junhewk/article-review\n  /plugin install article-review@article-review",
+  codex: "In a terminal:\n  codex plugin marketplace add junhewk/article-review\n  codex plugin add article-review@article-review",
 };
 
 function usage(): string {
-  return `articlereviewer ${packageVersion()}
+  return `article-review ${packageVersion()}
 
-  articlereviewer mcp                       Run the MCP server on stdio (agents launch this)
-  articlereviewer connect <agent>           Register the server and copy the skills
-  articlereviewer remove <agent>            Undo connect
+  article-review mcp                       Run the MCP server on stdio (agents launch this)
+  article-review connect <agent>           Register the server and copy the skills
+  article-review remove <agent>            Undo connect
     agents: ${AGENTS.join(", ")} (claude-code and codex use their plugin marketplaces)
     --dry-run   show what would change, change nothing
     --local     register this installation (node <path>; for a checkout or a global install)
-                instead of npx articlereviewer@${packageVersion()}
+                instead of npx article-review@${packageVersion()}
 `;
 }
 
@@ -49,7 +49,7 @@ export async function main(argv: string[]): Promise<number> {
     console.log(report(command === "connect" ? connect(target, options) : remove(target, options)));
     return 0;
   } catch (error) {
-    console.error(`articlereviewer: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`article-review: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
 }

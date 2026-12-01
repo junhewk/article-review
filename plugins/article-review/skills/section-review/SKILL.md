@@ -5,7 +5,7 @@ description: Review a local manuscript's prose unit by unit (구간별 검토) f
 
 # Section review
 
-The articlereviewer tools split the source's prose into units (up to about 6,000 characters,
+The article-review tools split the source's prose into units (up to about 6,000 characters,
 headings respected; references, tables and figures left out) and give each opened unit a contract:
 system text, a packaged skill, tools and task-local selectors. Every finding saved is a candidate
 question tied to exact passages, shown with the model's own labels.
@@ -48,5 +48,5 @@ the full record.
 
 The source text goes to the model running this agent.
 
-Tool names here are the articlereviewer MCP server's. Some agents show them with a prefix, such as
-`mcp__articlereviewer__open_source`.
+Tool names here are the article-review MCP server's. Some agents show them with a prefix, such as
+`mcp__article-review__open_source`.
