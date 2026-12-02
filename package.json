@@ -1,6 +1,6 @@
 {
   "name": "article-review",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "An agent plugin (MCP server and skills) for source-linked reading of local scholarly articles: argument draft, section and methodology review, reference and citation checks, a numbers check and reporting-guideline checklists.",
   "license": "MIT",
   "author": "Junhewk Kim",

@@ -1,6 +1,6 @@
 {
   "name": "article-review",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Source-linked reading of local scholarly articles: an argument draft, section and methodology review, reference and citation checks, a numbers check and reporting-guideline checklists, each tied to exact source passages.",
   "author": {
     "name": "Junhewk Kim"

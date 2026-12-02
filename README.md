@@ -26,7 +26,7 @@ Needs Node 22 or later (the server runs with `npx`). Nothing to build.
 | pi | `npx -y article-review connect pi` |
 | Hermes | `npx -y article-review connect hermes` |
 | DeepSeek Harness | `npx -y article-review connect dsh` |
-| Any other MCP client | server command `npx -y article-review@0.1.0 mcp`; skills in `plugins/article-review/skills/`; tools in [docs/tools.md](docs/tools.md) |
+| Any other MCP client | server command `npx -y article-review@0.1.1 mcp`; skills in `plugins/article-review/skills/`; tools in [docs/tools.md](docs/tools.md) |
 
 The `connect` command is for agents that do not read Claude Code or Codex plugins.
 

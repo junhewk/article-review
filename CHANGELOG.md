@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 (unreleased)
+## 0.1.1 (2026-12-02)
 
 - Releases are published through npm trusted publishing (OIDC) with provenance; no npm token is
   stored in the repository.
