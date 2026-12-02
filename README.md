@@ -56,25 +56,37 @@ Results are in English by default. Ask in Korean, or ask for Korean, and they ar
 
 ### What you see
 
-Each module shows a short summary in the conversation, one line per item, and writes the details
-to a file beside the source. The examples below are synthetic.
+Each module returns a short summary, one line per item, and writes the details to a file beside the
+source. The agent puts the summary first in its reply, as returned; any explanation of its own comes
+after it. The examples below are synthetic.
 
-**Opening a source.** `open_source` reports where it found the parts every module relies on. A
-paper need not have an "Abstract" or "References" heading. Headings come from the file's styles,
-PDF typography, or a short capitalised or numbered line. A bibliography without a heading is found
-by its entries' form. PDF notes are found in the small type at the foot of pages, and running heads
-and footers are left out. The agent shows this summary when you ask about the structure; when part
-of it rests on inference (a bibliography found by its form, PDF notes, an abstract no heading ended)
-or on corrections, every module summary carries a "Structure to check" line. If something is wrong,
-the agent corrects it with `source_structure`, and every module uses the correction.
+**Opening a source.** `open_source` finds the parts every module relies on. A paper need not have
+an "Abstract" or "References" heading:
+
+- headings come from the file's styles, PDF typography, or a short capitalised or numbered line;
+- a bibliography without a heading is found by its entries' form;
+- PDF notes are found in the small type at the foot of pages, and raised note numbers in the text
+  are linked to them;
+- running heads, footers and page numbers are left out.
+
+When part of the structure rests on inference (a bibliography found by its form, PDF notes, an
+abstract no heading ended) or on corrections, every module summary carries one line saying so,
+after its first line:
 
 ```text
-**Source structure** (PDF · 14 pages · 175 blocks)
+Structure to check: 12 notes read from small type at the foot of PDF pages (structure.md)
+```
 
-- 14 headings: A TITLE SET LARGE · ABSTRACT · INTRODUCTION · Definitions · 10 more
-- Abstract: seg-00004–seg-00009 (label)
+The agent can correct the structure with `source_structure`, and every module uses the
+correction. Ask about the structure and the agent shows the whole summary:
+
+```text
+**Source structure** (PDF · 14 pages · 165 blocks)
+
+- 16 headings: A TITLE SET LARGE · AN AUTHOR · ABSTRACT · INTRODUCTION · 12 more
+- Abstract: seg-00004–seg-00008 (label)
 - 12 notes (small type at the foot of PDF pages)
-- Bibliography not found
+- No bibliography list (cited works are read from the notes)
 - Left out: 27 running heads, footers and page numbers
 
 If any of this is wrong, correct it with source_structure. Block by block: …/structure.md
@@ -164,10 +176,17 @@ Full report (claims, reasons, component evidence, source passages): …/citation
 
 **Numbers check** (skill `numbers-check`). With no model, the server recomputes what the paper
 prints in recognisable forms: p values from t, F, χ², r and z with their degrees of freedom,
-percentages from counts, and ratio estimates against their confidence intervals. For table values
-the agent asks for checks (GRIM, GRIMMER, sums, percentages, tests, intervals), giving each value as
-printed and where; the server confirms the values are there before computing. A mismatch is a
-question for the authors, not evidence of misconduct.
+percentages from counts, and ratio estimates against their confidence intervals. For what the scan
+cannot pair, the agent asks for a calculation, giving each value as printed and where; the server
+confirms the values are there before computing:
+
+- table values: GRIM, GRIMMER, sums, percentages, tests and intervals;
+- a 2×2 table: the odds ratio and χ² (with and without Yates's correction) from two groups'
+  counts, against the printed ones;
+- a sample-size statement: the power two proportions give at the stated n.
+
+The distribution functions are checked against R. A mismatch is a question for the authors, not
+evidence of misconduct.
 
 ```text
 **Numbers check** (31 checked · 2 inconsistent · 1 changing significance · 4 calculations)
@@ -248,8 +267,10 @@ to these fixed hosts:
 - arXiv and bioRxiv.
 
 Their URLs are built from the saved bibliography or a bound identifier. Any other host is refused,
-so a URL suggested by a model or a source is never fetched. Open-access locations are listed but
-not downloaded; you can attach a PDF you obtained yourself.
+so a URL suggested by a model or a source is never fetched. Requests to one host go one at a time,
+and a rate-limit reply (429) is retried once after the wait the host asks for. Open-access
+locations are listed but not downloaded; you can attach a PDF you obtained yourself. Retraction
+data comes from Crossref, including the Retraction Watch Database, and reports credit it.
 
 ## What the results are
 

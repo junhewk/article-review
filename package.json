@@ -1,7 +1,7 @@
 {
   "name": "article-review",
   "version": "0.1.0",
-  "description": "An agent plugin (MCP server and skills) for source-linked reading of local scholarly articles: argument draft, section and methodology review, reference and citation checks.",
+  "description": "An agent plugin (MCP server and skills) for source-linked reading of local scholarly articles: argument draft, section and methodology review, reference and citation checks, a numbers check and reporting-guideline checklists.",
   "license": "MIT",
   "author": "Junhewk Kim",
   "repository": {
@@ -21,7 +21,11 @@
     "peer-review",
     "argument-mapping",
     "citations",
-    "hwp"
+    "hwp",
+    "statcheck",
+    "reporting-guidelines",
+    "consort",
+    "prisma"
   ],
   "type": "module",
   "packageManager": "pnpm@10.33.2",

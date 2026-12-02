@@ -1,7 +1,7 @@
 {
   "name": "article-review",
   "version": "0.1.0",
-  "description": "Source-linked reading of local scholarly articles: a main-argument draft with a diagram, section and methodology review, and reference and citation checks, each tied to exact source passages.",
+  "description": "Source-linked reading of local scholarly articles: an argument draft, section and methodology review, reference and citation checks, a numbers check and reporting-guideline checklists, each tied to exact source passages.",
   "author": {
     "name": "Junhewk Kim"
   },

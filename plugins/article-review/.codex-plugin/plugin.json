@@ -1,7 +1,7 @@
 {
   "name": "article-review",
   "version": "0.1.0",
-  "description": "Source-linked reading of local scholarly articles: a main-argument draft with a diagram, section and methodology review, and reference and citation checks, each tied to exact source passages.",
+  "description": "Source-linked reading of local scholarly articles: an argument draft, section and methodology review, reference and citation checks, a numbers check and reporting-guideline checklists, each tied to exact source passages.",
   "author": {
     "name": "Junhewk Kim"
   },
@@ -9,8 +9,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "article-review",
-    "shortDescription": "Read a scholarly article against its source: argument draft, section and methodology review, reference checks.",
-    "longDescription": "Opens a local PDF, DOCX, XLSX, Markdown, text, DOC, HWP or HWPX file and gives the agent bounded, source-linked tools: a draft of the main argument with a diagram, unit-by-unit section and methodology review, and reference checks. Every quotation is resolved from passages the tools delivered. Results are drafts and proposals; nothing certifies or corrects the article.",
+    "shortDescription": "Read a scholarly article against its source: argument draft, reviews, reference and citation checks, numbers, checklists.",
+    "longDescription": "Opens a local PDF, DOCX, XLSX, Markdown, text, DOC, HWP or HWPX file and gives the agent source-linked tools: a draft of the main argument, unit-by-unit section and methodology review, reference and citation checks, a numbers check that recomputes reported statistics, and reporting-guideline checklists (CONSORT 2025, PRISMA 2020, STROBE, PRISMA-ScR, COREQ, SRQR). Every quotation is resolved from passages the tools delivered. Results are drafts and proposals; nothing certifies or corrects the article.",
     "developerName": "Junhewk Kim",
     "category": "Research",
     "capabilities": [
@@ -19,10 +19,12 @@
       "methodology review",
       "reference checks",
       "citation checks",
+      "numbers check",
+      "reporting checklists",
       "HWP/HWPX/DOC reading"
     ],
     "defaultPrompt": [
-      "Draft the main argument of this paper as a diagram I can check against the source."
+      "Draft the main argument of this paper as numbered premises and conclusions, tied to the source."
     ]
   },
   "mcpServers": "./.codex-plugin/mcp.json"

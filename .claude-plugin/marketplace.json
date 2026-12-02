@@ -1,14 +1,14 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "article-review",
-  "description": "Source-linked reading of local scholarly articles: argument draft, section and methodology review, reference and citation checks.",
+  "description": "Source-linked reading of local scholarly articles: argument draft, section and methodology review, reference and citation checks, a numbers check and reporting-guideline checklists.",
   "owner": {
     "name": "Junhewk Kim"
   },
   "plugins": [
     {
       "name": "article-review",
-      "description": "Read a local article against its own text: an argument draft with a diagram, section and methodology review, and reference and citation checks, each tied to exact source passages.",
+      "description": "Read a local article against its own text: an argument draft, section and methodology review, reference and citation checks, a numbers check and reporting-guideline checklists, each tied to exact source passages.",
       "author": {
         "name": "Junhewk Kim"
       },

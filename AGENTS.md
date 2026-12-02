@@ -1,8 +1,8 @@
 # article-review
 
 An agent plugin (skills + one local MCP server) for reading scholarly articles against their
-source: an argument draft, section review, methodology review, reference checks and a citation
-check. The user's own agent runs the model; this repository supplies the tools, the review kernels
+source: an argument draft, section review, methodology review, reference checks, a citation
+check, a numbers check and reporting-guideline checklists. The user's own agent runs the model; this repository supplies the tools, the review kernels
 and the document readers. Start with [README.md](README.md) and [docs/design.md](docs/design.md).
 
 The kernels began as ReviewTab's core (closed-review-pi, discontinued at 0.1.3). This repository
@@ -44,6 +44,17 @@ does not import from, point at, or change that repository or `../hermes-review`.
   a kernel changes on purpose, add a `MIGRATIONS` entry in `src/core/oracle.ts`, or replace the
   comparison with explicit assertions. Never edit a recording.
 - No test reaches the network: stub `setLookupFetch` and `setScholarlyFetch`.
+
+## Evaluating in an agent
+
+- Test a change the way a user meets it: in the agent's own interactive UI (a TUI such as dsh-tui,
+  or Claude Code), in a terminal the owner can watch, not through a headless or one-shot mode.
+- Use synthetic or public sources. A synthetic manuscript with planted errors shows whether each
+  module finds what it should.
+- Judge what reached the user: a summary counts as shown only if it is in the agent's reply.
+  Check claims against the agent's own session record (its export), not a screen scrape.
+- The plugin's domain is what the tools return and what the skills say. A model's wrong call
+  arguments or its own commentary after the summary are the agent's.
 
 ## Privacy while developing
 

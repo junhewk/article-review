@@ -13,7 +13,8 @@
     Retraction, concern and correction notices come from the records already received
     (`update-notices.ts`).
   - Numbers: `numbers.ts` recomputes printed statistics (its own distribution functions, checked
-    against R) and the checks the agent requests on values it must show are printed.
+    against R) and the checks the agent requests on values it must show are printed, including a
+    2×2 table's odds ratio and χ² and the power of a two-proportion sample size.
   - Reporting checklists: `checklists.ts` holds six guidelines with their official numbering (read
     from the official files) and the tool's own short item wording; an item found is bound to
     selectors the source-reading tools issued.
@@ -28,17 +29,24 @@
   kernel reads it through `structureOf(document)`; the host attaches it with the agent's
   corrections (`source_structure`, kept in the work folder's `structure.json`).
 - **Plugin host (`src/plugin/`)**: one MCP server.
-  - `workspace.ts` opens sources, owns the work folder and the structure corrections; `server.ts`
-    routes tools and runs one folder's calls in order; `network.ts` restricts fetches to the fixed
-    scholarly hosts.
+  - `workspace.ts` opens sources, owns the work folder and the structure corrections, and serves
+    plain reading and search over the source (`source_read`, `source_search`); `server.ts` routes
+    tools and runs one folder's calls in order; `network.ts` restricts fetches to the fixed
+    scholarly hosts, one request at a time per host, with one retry after a 429.
   - A correction that changes a review's units or a bibliography keeps the earlier review or check
     beside a new one (`<folder>-previous-N`); nothing is rewritten under it.
-  - One module per review: `argument.ts`, `passages.ts`, `references.ts`, `citations.ts`. Each
-    stores kernel state in the work folder and writes readable views.
+  - One module per review: `argument.ts`, `passages.ts`, `references.ts`, `citations.ts`,
+    `numbers.ts`, `checklists.ts`. Each stores kernel state in the work folder and writes readable
+    views.
   - Presentation (`present.ts` and `*-summary.ts`): every module's closing tool returns `summary`,
-    one line per item for the agent to show as written, and writes a report file in the review's
-    language with the details. Long text stays in the file; the summary never expands it. The
-    language is English unless the user writes in Korean or asks for Korean.
+    one line per item, and writes a report file in the review's language with the details. Long
+    text stays in the file; the summary never expands it. The language is English unless the user
+    writes in Korean or asks for Korean.
+  - The `show` line and the skills ask the agent to start its reply with the summary as returned,
+    its own explanation after. `open_source`'s structure summary is for when the user asks; when
+    the structure rests on inference or corrections, every module summary carries a "Structure to
+    check" line instead (`withStructure` in `structure-summary.ts`), because in agent runs module
+    summaries reached the user and structure summaries mostly did not.
   - The host never re-implements a kernel rule.
 
 ## Validity, not process
@@ -65,7 +73,8 @@ The contracts whose behaviour changed carry new versions: `argument-draft-3` (on
 propositions, titled material, no rule that every step reach the main claim), `passage-review-4`
 (one-line candidate titles; units over the document structure, notes as units of their own),
 `source-reading-groups-2` (groups over the document structure, notes last, furniture never read)
-and `scholarly-derived-coverage-4`.
+and `scholarly-derived-coverage-4`. Contracts new to this repository: `document-structure-1`,
+`numbers-check-1` and `reporting-checklist-1`.
 
 ## Tests and the recorded Python answers
 
