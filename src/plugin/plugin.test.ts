@@ -59,6 +59,8 @@ function draft(ids: string[], statement = "Synthetic substantive claim") {
 test("open_source makes one work folder beside the source, reuses it, and keeps an old one when the file changes", async t => {
   const { root, file, server } = setup(t);
   const first = await server.call("open_source", { path: file });
+  assert.match(first.show, /needs no check: do not show this summary unless the user asks/, "labels and marks only: no need to show it");
+  assert.equal(first.check, undefined);
   assert.equal(first.work_dir, path.join(root, "paper.md.article-review"));
   assert.equal(first.source.format, "markdown");
   assert.equal(fs.statSync(first.work_dir).mode & 0o077, 0);
@@ -84,6 +86,8 @@ test("open_source shows the structure it found; source_structure corrects it and
     "## Conclusion", "They should be adopted where conditions match.", ...entries].join("\n\n"));
   const english = await server.call("open_source", { path: file });
   assert.match(english.summary, /^\*\*Source structure\*\* \(MARKDOWN · 9 blocks\)\n/, "English unless Korean is asked for");
+  assert.match(english.show, /^Start your reply with `summary`/, "a bibliography found by its form needs checking: show the summary");
+  assert.deepEqual(english.check, ["No bibliography label was found; the entries from seg-00005 on were taken as the bibliography by their form. Check where it starts."]);
   const opened = await server.call("open_source", { path: file, language: "ko" });
   const structureFile = path.join(opened.work_dir, "structure.md");
   assert.equal(opened.summary, ["**원문 구조** (MARKDOWN · 블록 9개)", "",

@@ -63,8 +63,10 @@ to a file beside the source. The examples below are synthetic.
 paper need not have an "Abstract" or "References" heading. Headings come from the file's styles,
 PDF typography, or a short capitalised or numbered line. A bibliography without a heading is found
 by its entries' form. PDF notes are found in the small type at the foot of pages, and running heads
-and footers are left out. If something is wrong, the agent corrects it with `source_structure`,
-and every module uses the correction.
+and footers are left out. The agent shows this summary when something in it rests on inference (a
+bibliography found by its form, PDF notes, an abstract no heading ended) or on corrections. If
+something is wrong, the agent corrects it with `source_structure`, and every module uses the
+correction.
 
 ```text
 **Source structure** (PDF · 14 pages · 175 blocks)

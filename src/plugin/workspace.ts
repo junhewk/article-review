@@ -18,7 +18,7 @@ import { hwpPlugin } from "../document-plugins/hwp.ts";
 import { hwpxPlugin } from "../document-plugins/hwpx.ts";
 import type { DocumentPlugin } from "../document-plugins/common.ts";
 import { DIR, LANGUAGE, ToolError, message, now, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
-import { SHOW, type Language } from "./present.ts";
+import { SHOW, SHOW_IF_ASKED, type Language } from "./present.ts";
 import { markdown, summary } from "./structure-summary.ts";
 
 const READERS: Record<string, DocumentPlugin> = { ".doc": docPlugin, ".hwp": hwpPlugin, ".hwpx": hwpxPlugin };
@@ -141,11 +141,14 @@ export class Workspace implements Module {
   private summary(dir: string, source: SourceRecord, archived: string | null, language: Language): Obj {
     const document = this.documents.get(dir)!, file = path.join(dir, STRUCTURE_FILE);
     writePrivate(file, markdown(document.structure!, document, source.name, language));
+    // The summary needs the user's eye only when the structure rests on inference or corrections (its warnings).
+    const check = document.structure!.warnings;
     return { work_dir: dir, source, ...(archived ? { archived_previous: archived } : {}),
-      summary: summary(document.structure!, document, source, language, file), show: SHOW, structure: file,
-      next: "Show the summary. If the structure is wrong (a heading missed, the bibliography or notes misplaced), correct it with "
-        + "source_structure, using the block IDs in structure.md. Then pass work_dir to a module: draft_start (argument draft), "
-        + "section_start or methodology_start (passage review), or the reference tools." };
+      summary: summary(document.structure!, document, source, language, file), show: check.length ? SHOW : SHOW_IF_ASKED,
+      ...(check.length ? { check } : {}), structure: file,
+      next: "If the structure is wrong (a heading missed, the bibliography or notes misplaced), correct it with source_structure, "
+        + "using the block IDs in structure.md. Then pass work_dir to a module: draft_start (argument draft), section_start or "
+        + "methodology_start (passage review), the reference tools, numbers_check or checklist_start." };
   }
 
   /** The document with its structure: detected, then the work folder's corrections applied. */

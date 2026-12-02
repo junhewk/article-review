@@ -26,6 +26,10 @@ export const quoted = (q: Obj) => `“${flat(q?.quote ?? q?.text)}”${q?.locato
 export const SHOW = "Start your reply with `summary`, exactly as written: the same lines and markdown, nothing changed, "
   + "reordered or left out. Any explanation of your own comes after it, briefly. Point to the report file for the details.";
 
+/** open_source's show when nothing in the structure needs checking. */
+export const SHOW_IF_ASKED = "The structure came from the file's own marks and labels and needs no check: do not show this "
+  + "summary unless the user asks about the source's structure. Start your reply with the module's summary instead.";
+
 /** `ref-0012` → `R12`. */
 export const shortRef = (id: unknown) => {
   const match = /^ref-0*(\d+)$/.exec(String(id ?? ""));
