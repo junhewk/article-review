@@ -10,6 +10,10 @@
     modules and `passage-publication.ts`.
   - References: `references.ts`, `citation-checks.ts` and `reference-review.ts`.
   - Citation content: `reference-agent.ts`, `scholarly.ts`, `reference-*` and `citation-*`.
+    Retraction, concern and correction notices come from the records already received
+    (`update-notices.ts`).
+  - Numbers: `numbers.ts` recomputes printed statistics (its own distribution functions, checked
+    against R) and the checks the agent requests on values it must show are printed.
 - **Readers**: `findings.ts`, `parsers.ts` and `pdf*.ts` (PDF, DOCX, XLSX, Markdown, text), plus
   `src/document-plugins/` (DOC, HWP, HWPX). For a PDF, `pdf-pages.ts` finds running heads,
   footers and page numbers by repetition, notes in small type at the foot of pages, and raised

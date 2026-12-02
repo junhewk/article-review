@@ -7,8 +7,10 @@ description: Review a local manuscript's methods (방법론 검토) under one st
 
 Same unit-by-unit tools as the section review, under a study profile that sets which criteria apply.
 Each attempt first freezes a source-bound reconstruction of the unit's methods
-(`save_method_reconstruction`); criticism must rest on facts in that reconstruction. There is no
-calculator, data replay or fetching of cited papers.
+(`save_method_reconstruction`); criticism must rest on facts in that reconstruction. The review
+itself has no calculator, data replay or fetching of cited papers; to recompute reported
+statistics, use the numbers check (`numbers_check`, `numbers_calculate`, skill `numbers-check`),
+and for a reporting guideline the checklist tools.
 
 ## Workflow
 

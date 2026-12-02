@@ -85,6 +85,25 @@ export class Workspace implements Module {
         reset: { type: "boolean", description: "Drop earlier corrections before applying these." },
         language: LANGUAGE,
       } },
+    }, {
+      name: "source_read",
+      description: "Read the source's blocks from one block ID on (up to 40 blocks or about 20,000 characters), each with its ID, "
+        + "locator, kind, part (abstract, body, notes, references, excluded) and full text. For finding values to check "
+        + "(numbers_calculate) and places to correct (source_structure); the review modules have their own reading tools.",
+      inputSchema: { type: "object", additionalProperties: false, required: ["work_dir", "from"], properties: {
+        work_dir: DIR("The work_dir returned by open_source."),
+        from: { type: "string", minLength: 1, maxLength: 40, description: "First block ID (seg-…)." },
+        to: { type: "string", minLength: 1, maxLength: 40, description: "Last block ID; at most 40 blocks are returned." },
+      } },
+    }, {
+      name: "source_search",
+      description: "Find blocks whose text contains a phrase (case and spacing ignored), such as \"Table 2\", \"SD\" or a name. "
+        + "Returns block IDs with a short excerpt; read them in full with source_read.",
+      inputSchema: { type: "object", additionalProperties: false, required: ["work_dir", "text"], properties: {
+        work_dir: DIR("The work_dir returned by open_source."),
+        text: { type: "string", minLength: 1, maxLength: 200, description: "The phrase to find." },
+        limit: { type: "integer", minimum: 1, maximum: 50, description: "At most this many blocks (default 20)." },
+      } },
     }];
   }
 
@@ -94,6 +113,8 @@ export class Workspace implements Module {
     const problem = schemaProblem(args ?? {}, tool.inputSchema);
     if (problem) throw new ToolError(problem);
     if (name === "source_structure") return this.correct(args);
+    if (name === "source_read") return this.read(args);
+    if (name === "source_search") return this.search(args);
     const language: Language = args.language ?? "en";
     const document = await openSource(this.resolve(args.path));
     if (!document.segments.length) throw new ToolError("The source has no readable text", { warnings: document.warnings });
@@ -136,6 +157,46 @@ export class Workspace implements Module {
     if (!fs.existsSync(file)) return [];
     const record: StructureRecord = readJson(file);
     return record.sha256 === document.sha256 && !correctionProblem(document, record.corrections) ? record.corrections : [];
+  }
+
+  private part(document: Document, i: number) {
+    const role = document.structure!.roles[i];
+    return { section: role.section, ...(role.heading ? { heading: true } : {}) };
+  }
+
+  private async read(args: Obj): Promise<Obj> {
+    const { document } = await this.load(args.work_dir);
+    const at = (id: string) => document.segments.findIndex(s => s.segment_id === id);
+    const from = at(args.from), to = args.to === undefined ? document.segments.length - 1 : at(args.to);
+    if (from < 0) throw new ToolError(`Unknown block ${args.from}`);
+    if (to < 0) throw new ToolError(`Unknown block ${args.to}`);
+    if (to < from) throw new ToolError(`${args.from} comes after ${args.to}`);
+    const blocks: Obj[] = [];
+    let size = 0, i = from;
+    for (; i <= to && blocks.length < 40 && (size < 20000 || !blocks.length); i++) {
+      const s = document.segments[i];
+      blocks.push({ id: s.segment_id, locator: s.locator, kind: s.kind, ...this.part(document, i), text: s.text });
+      size += s.text.length;
+    }
+    return { blocks, ...(i <= to ? { next: document.segments[i].segment_id } : {}) };
+  }
+
+  private async search(args: Obj): Promise<Obj> {
+    const { document } = await this.load(args.work_dir);
+    const fold = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+    const needle = fold(args.text).trim();
+    if (!needle) throw new ToolError("Give a phrase to find");
+    const limit = args.limit ?? 20, matches: Obj[] = [];
+    let total = 0;
+    document.segments.forEach((s, i) => {
+      const text = fold(s.text), at = text.indexOf(needle);
+      if (at < 0) return;
+      if (++total > limit) return;
+      const start = Math.max(0, at - 60), end = Math.min(text.length, at + needle.length + 60);
+      matches.push({ id: s.segment_id, locator: s.locator, ...this.part(document, i),
+        excerpt: `${start ? "…" : ""}${s.text.replace(/\s+/g, " ").slice(start, end)}${end < text.length ? "…" : ""}` });
+    });
+    return { matches, total };
   }
 
   private async correct(args: Obj): Promise<Obj> {

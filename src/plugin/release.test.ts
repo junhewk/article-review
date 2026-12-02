@@ -26,7 +26,7 @@ test("both marketplaces point at the plugin folder, which carries every skill", 
   assert.equal(claude.plugins[0].source, "./plugins/article-review");
   assert.equal(codex.plugins[0].source.path, "./plugins/article-review");
   const skills = fs.readdirSync(path.join(root, "plugins/article-review/skills")).sort();
-  assert.deepEqual(skills, ["argument-draft", "citation-check", "methodology-review", "reference-check", "section-review"]);
+  assert.deepEqual(skills, ["argument-draft", "citation-check", "methodology-review", "numbers-check", "reference-check", "section-review"]);
   for (const skill of skills) {
     const text = fs.readFileSync(path.join(root, "plugins/article-review/skills", skill, "SKILL.md"), "utf8");
     assert.match(text, new RegExp(`^---\\nname: ${skill}\\ndescription: .+\\n---\\n`), skill);

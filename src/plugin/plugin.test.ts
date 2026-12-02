@@ -254,11 +254,38 @@ test("the MCP surface lists every tool once and returns rejections as tool error
   assert.equal(await handle(server, { jsonrpc: "2.0", method: "notifications/initialized" }), null);
   const list: any = await handle(server, { jsonrpc: "2.0", id: 2, method: "tools/list" });
   const names = list.result.tools.map((tool: any) => tool.name);
-  assert.deepEqual(names.slice(0, 8), ["open_source", "source_structure", "draft_start", "draft_outline", "draft_read_group", "draft_reading_status", "draft_submit", "draft_finish_incomplete"]);
+  assert.deepEqual(names.slice(0, 10), ["open_source", "source_structure", "source_read", "source_search", "draft_start", "draft_outline", "draft_read_group", "draft_reading_status", "draft_submit", "draft_finish_incomplete"]);
   assert.equal(new Set(names).size, names.length);
   for (const tool of list.result.tools.filter((tool: any) => tool.name.startsWith("draft_") && tool.name !== "draft_start"))
     assert.equal(tool.inputSchema.required[0], "draft_dir");
   const call: any = await handle(server, { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "draft_reading_status", arguments: { draft_dir: path.dirname(file) } } });
   assert.equal(call.result.isError, true);
   assert.match(JSON.parse(call.result.content[0].text).error, /call draft_start first/);
+});
+
+test("numbers_check recomputes printed statistics; numbers_calculate takes table values only as printed", async t => {
+  const { file, server } = setup(t, ["# Synthetic results", "The groups differed, t(28) = 2.20, p = .36, and 12/40 (35%) agreed.",
+    "Table 2. Control: M = 3.48 (SD 1.10), n = 15."].join("\n\n"));
+  const { work_dir } = await server.call("open_source", { path: file });
+  const found = await server.call("source_search", { work_dir, text: "table  2" });
+  assert.deepEqual(found.matches.map((m: any) => m.id), ["seg-00003"]);
+  assert.equal(found.matches[0].excerpt, "Table 2. Control: M = 3.48 (SD 1.10), n = 15.");
+  const read = await server.call("source_read", { work_dir, from: "seg-00002", to: "seg-00003" });
+  assert.deepEqual(read.blocks.map((b: any) => [b.id, b.section]), [["seg-00002", "body"], ["seg-00003", "body"]]);
+  const checked = await server.call("numbers_check", { work_dir });
+  const report = path.join(work_dir, "numbers", "report.md");
+  assert.equal(checked.summary, ["**Numbers check** (2 checked · 2 inconsistent · 1 changing significance · 0 calculations)", "",
+    "- N1 [heading:Synthetic results/lines:3-3] t(28) = 2.20, p = .36 → p 0.0358–0.0366 (two-tailed) · changes significance at .05",
+    "- N2 [heading:Synthetic results/lines:3-3] 12/40 (35%) → 30% · inconsistent", "",
+    "Means, totals and other table values are checked one by one with numbers_calculate.", "",
+    `Full report (every check, its recomputation and where it is printed): ${report}`].join("\n"));
+  assert.match((await rejected(server.call("numbers_calculate", { work_dir, kind: "grim", values: { mean: "3.5", n: "15" }, blocks: ["seg-00003"] }))).error,
+    /mean "3.5" is not printed in seg-00003/);
+  const grim = await server.call("numbers_calculate", { work_dir, kind: "grim", values: { mean: "3.48", n: "15" }, blocks: ["seg-00003"], label: "Table 2, control" });
+  assert.equal(grim.calculation.status, "inconsistent");
+  assert.match(grim.summary, /\n- C1 GRIM \(Table 2, control\): mean 3\.48 · n 15 → nearest 52\/15 = 3\.47 · inconsistent \(no whole total gives this mean\)\n/);
+  const again = await server.call("numbers_check", { work_dir, language: "ko" });
+  assert.match(again.summary, /^\*\*수치 점검\*\* \(점검 3건 · 불일치 3건 · 유의성 판단 바뀜 1건 · 요청 계산 1건\)/, "a rescan keeps the calculations");
+  assert.match(again.summary, /→ p 0\.0358–0\.0366 \(양측\) · 유의성 판단 바뀜/);
+  assert.match(fs.readFileSync(report, "utf8"), /^# 수치 점검: paper\.md\n/);
 });

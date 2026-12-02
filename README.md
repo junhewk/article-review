@@ -6,7 +6,8 @@ local file:
 
 - an argument reconstruction;
 - section and methodology review;
-- reference and citation checks.
+- reference and citation checks;
+- a numbers check that recomputes reported statistics.
 
 Every quotation it saves comes from passages the tools actually delivered; the server fills in the
 exact source text.
@@ -47,6 +48,7 @@ Ask in your own words and give the file's absolute path. For example:
 - "Review the methods of /abs/path/paper.pdf as a qualitative study."
 - "Check the references in /abs/path/manuscript.hwpx, then look up the ones without a DOI."
 - "Check whether the citations in /abs/path/paper.pdf say what the cited works say."
+- "Check the statistics and the tables in /abs/path/paper.pdf."
 
 Results are in English by default. Ask in Korean, or ask for Korean, and they are written in Korean.
 
@@ -156,6 +158,25 @@ unclear or no text is available, it stops and asks you.
 Full report (claims, reasons, component evidence, source passages): …/citations/report.md
 ```
 
+**Numbers check** (skill `numbers-check`). With no model, the server recomputes what the paper
+prints in recognisable forms: p values from t, F, χ², r and z with their degrees of freedom,
+percentages from counts, and ratio estimates against their confidence intervals. For table values
+the agent asks for checks (GRIM, GRIMMER, sums, percentages, tests, intervals), giving each value as
+printed and where; the server confirms the values are there before computing. A mismatch is a
+question for the authors, not evidence of misconduct.
+
+```text
+**Numbers check** (31 checked · 2 inconsistent · 1 changing significance · 4 calculations)
+
+- N7 [page:5/block:3] t(28) = 2.20, p = .36 → p 0.0358–0.0366 (two-tailed) · changes significance at .05
+- C2 GRIM (Table 2, control): mean 3.48 · n 15 → nearest 52/15 = 3.47 · inconsistent (no whole total gives this mean)
+
+Not checked: 3 p values printed without a test statistic
+Means, totals and other table values are checked one by one with numbers_calculate.
+
+Full report (every check, its recomputation and where it is printed): …/numbers/report.md
+```
+
 ### Files
 
 `open_source` parses the file and creates one work folder beside it, `<file>.article-review/`:
@@ -169,6 +190,7 @@ paper.pdf.article-review/
   methodology/<profile>/       report.md, state.json
   references/                  report.md, report.json, state.json
   citations/                   report.md, state.json, tasks/, responses/
+  numbers/                     report.md, state.json
 ```
 
 The `.md` files are for reading. The JSON files are the full records. Running a module again

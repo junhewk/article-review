@@ -54,7 +54,7 @@ test("hermes: config.yaml keeps its comments and servers; skills go under skills
   assert.match(text, /model: local +# keep me/);
   assert.deepEqual(data.mcp_servers.filesystem.args, ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]);
   assert.deepEqual(data.mcp_servers["article-review"], serverCommand({ local: true }));
-  assert.equal(fs.readdirSync(where.skills).length, 5);
+  assert.equal(fs.readdirSync(where.skills).length, 6);
   remove("hermes", { env: { ...env, HERMES_HOME: "~/.hermes-test" }, now });
   assert.equal(parse(read(where.config)).mcp_servers["article-review"], undefined);
   assert.ok(parse(read(where.config)).mcp_servers.filesystem);
