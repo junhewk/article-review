@@ -30,13 +30,16 @@ export class NumbersModule implements Module {
       description: "Check numbers the scan cannot pair, such as a mean and its n in a table. Give the kind, each value exactly as "
         + "printed, and the blocks (seg-…) where they are printed; the server confirms every value appears there and computes. "
         + "grim: mean, n (items for a multi-item scale); grimmer: mean, sd, n; percent: count, total, percent; sum: parts, total; "
-        + "test_p: test (t, F, chi2, r, z), statistic, df, p, comparison; ratio_ci: estimate, lower, upper, and optionally p and comparison.",
+        + "test_p: test (t, F, chi2, r, z), statistic, df, p, comparison; ratio_ci: estimate, lower, upper, and optionally p and comparison; "
+        + "two_by_two: events1, total1, events2, total2 and at least one printed estimate (odds ratio), statistic (χ²) or p, optionally "
+        + "lower, upper and comparison; power_two_proportions: percent1, percent2, n (per group), power, alpha as printed.",
       inputSchema: { type: "object", additionalProperties: false, required: ["work_dir", "kind", "values", "blocks"], properties: {
         work_dir: WORK,
         kind: { type: "string", enum: [...CALCULATIONS] },
         values: { type: "object", additionalProperties: false, properties: {
           mean: VALUE, sd: VALUE, n: VALUE, count: VALUE, total: VALUE, percent: VALUE, statistic: VALUE, p: VALUE,
-          estimate: VALUE, lower: VALUE, upper: VALUE,
+          estimate: VALUE, lower: VALUE, upper: VALUE, events1: VALUE, total1: VALUE, events2: VALUE, total2: VALUE,
+          percent1: VALUE, percent2: VALUE, power: VALUE, alpha: VALUE,
           parts: { type: "array", minItems: 2, maxItems: 50, items: VALUE },
           df: { type: "array", minItems: 1, maxItems: 2, items: VALUE },
           test: { type: "string", enum: ["t", "F", "chi2", "r", "z"] },

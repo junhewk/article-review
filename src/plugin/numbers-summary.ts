@@ -19,15 +19,25 @@ const LABELS = {
     found: "본문에서 찾은 수치", requested: "요청한 계산", notChecked: "점검하지 못한 것", limits: "한계",
     statuses: { consistent: "일치", inconsistent: "불일치", decision_error: "유의성 판단 바뀜", not_centred: "구간 중심 어긋남",
       not_informative: "판단 불가" } as Record<string, string>,
-    kinds: { grim: "GRIM", grimmer: "GRIMMER", percent: "백분율", sum: "합계", test_p: "검정 p값", ratio_ci: "비율 신뢰구간" } as Record<string, string>,
+    kinds: { grim: "GRIM", grimmer: "GRIMMER", percent: "백분율", sum: "합계", test_p: "검정 p값", ratio_ci: "비율 신뢰구간",
+      two_by_two: "2×2 표", power_two_proportions: "두 비율 검정력" } as Record<string, string>,
     phrases: [["(two-tailed)", "(양측)"], ["from the interval", "(신뢰구간 기준)"], ["centre", "중심"], ["nearest", "가장 가까운 값"],
       ["sum of squares", "제곱합"], ["sum", "합"], ["total", "합계"], ["estimate outside", "점추정이 구간 밖:"],
       ["interval not positive and ordered", "구간이 양수이거나 순서대로가 아님"], ["denominator is zero", "분모가 0"],
-      ["degrees of freedom missing", "자유도 없음"], ["no whole sum of squares fits SD", "정수 제곱합이 맞지 않음: SD"], ["with mean", "평균"]] as Array<[string, string]>,
+      ["degrees of freedom missing", "자유도 없음"], ["no whole sum of squares fits SD", "정수 제곱합이 맞지 않음: SD"], ["with mean", "평균"],
+      ["0.5 added to each cell", "각 칸에 0.5를 더함"]] as Array<[string, string]>,
+    patterns: [[/^needs (\d+) per group for ([\d.]+%) power; (\d+) per group gives ([\d.]+%)$/, "검정력 $2에 군당 $1명 필요; 군당 $3명이면 검정력 $4"]] as Array<[RegExp, string]>,
+    notePatterns: [
+      [/printed odds ratio (\S+) is not the table's \(an adjusted estimate need not match\)/g, "인쇄된 OR $1이 표에서 계산한 값과 다름 (보정 추정치라면 다를 수 있음)"],
+      [/the printed interval differs from Woolf's \(other interval methods and adjustment give other bounds\)/g, "인쇄된 신뢰구간이 Woolf 구간과 다름 (다른 계산법이나 보정이면 다를 수 있음)"],
+      [/printed χ² (\S+) matches neither χ²/g, "인쇄된 χ² $1이 어느 χ²와도 맞지 않음"],
+      [/printed p ([<>=]) (\S+) matches neither χ²/g, "인쇄된 p $1 $2가 어느 χ²와도 맞지 않음"],
+    ] as Array<[RegExp, string]>,
     notes: { "consistent if the test was one-tailed": "단측 검정이면 일치", "the p value disagrees with the interval": "p값이 신뢰구간과 맞지 않음",
       "not centred on the log scale; an exact or profile interval need not be": "로그 척도에서 중심이 맞지 않음 (정확·프로파일 구간이면 그럴 수 있음)",
       "the count exceeds its denominator": "분자가 분모보다 큼", "no whole total gives this mean": "어떤 정수 합으로도 이 평균이 나오지 않음",
-      "the SD is impossible for whole-number data": "정수 자료로는 나올 수 없는 표준편차", "GRIM says nothing at this precision": "이 정밀도에서는 GRIM으로 판단할 수 없음" } as Record<string, string>,
+      "the SD is impossible for whole-number data": "정수 자료로는 나올 수 없는 표준편차", "GRIM says nothing at this precision": "이 정밀도에서는 GRIM으로 판단할 수 없음",
+      "normal approximation without continuity correction; other methods need more": "연속성 보정 없는 정규 근사 기준이며, 다른 방법은 더 많은 수가 필요함" } as Record<string, string>,
     limitLines: [
       "APA 형식(t(28) = 2.20, p = .036 등)과 흔한 표기만 찾습니다. 표에 흩어진 수치는 짝을 지을 수 없어 요청 계산으로 점검합니다.",
       "p값은 양측 검정으로 계산하고, 통계량의 반올림 범위를 허용합니다. 비율 척도 신뢰구간은 95%로 가정합니다.",
@@ -46,8 +56,11 @@ const LABELS = {
     found: "Found in the text", requested: "Requested calculations", notChecked: "Not checked", limits: "Limits",
     statuses: { consistent: "consistent", inconsistent: "inconsistent", decision_error: "changes significance at .05", not_centred: "off-centre interval",
       not_informative: "not informative" } as Record<string, string>,
-    kinds: { grim: "GRIM", grimmer: "GRIMMER", percent: "percentage", sum: "sum", test_p: "test p value", ratio_ci: "ratio interval" } as Record<string, string>,
+    kinds: { grim: "GRIM", grimmer: "GRIMMER", percent: "percentage", sum: "sum", test_p: "test p value", ratio_ci: "ratio interval",
+      two_by_two: "2×2 table", power_two_proportions: "power, two proportions" } as Record<string, string>,
     phrases: [] as Array<[string, string]>,
+    patterns: [] as Array<[RegExp, string]>,
+    notePatterns: [] as Array<[RegExp, string]>,
     notes: {} as Record<string, string>,
     limitLines: [
       "Finds APA-style results (t(28) = 2.20, p = .036) and common forms only. Numbers spread across a table cannot be paired; check them with requested calculations.",
@@ -60,8 +73,9 @@ type Labels = (typeof LABELS)["ko"];
 const SHOWN = 10;
 const BAD = new Set(["inconsistent", "decision_error", "not_centred"]);
 
-const say = (t: Labels, text: string) => t.phrases.reduce((s, [en, ko]) => s.split(en).join(ko), text);
-const noteOf = (t: Labels, note: string | null) => note ? t.notes[note] ?? note : null;
+const say = (t: Labels, text: string) => t.phrases.reduce((s, [en, ko]) => s.split(en).join(ko),
+  t.patterns.reduce((s, [pattern, ko]) => s.replace(pattern, ko), text));
+const noteOf = (t: Labels, note: string | null) => note ? t.notes[note] ?? t.notePatterns.reduce((s, [pattern, ko]) => s.replace(pattern, ko), note) : null;
 const valuesOf = (c: Calculation) => Object.entries(c.values).filter(([k]) => k !== "items" || c.values.items !== 1)
   .map(([k, v]) => `${k} ${Array.isArray(v) ? v.join(" + ") : v}`).join(" · ");
 

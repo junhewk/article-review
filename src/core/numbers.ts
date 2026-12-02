@@ -18,8 +18,10 @@
  * - calculate(): a check the agent asks for, for numbers the scan cannot pair (a mean in a table
  *   with its n, a row of counts and its total). The agent gives each value as printed and the
  *   blocks it is printed in; every value must appear there as written. Kinds: grim, grimmer,
- *   percent, sum, test_p, ratio_ci. GRIM is informative only when n × items < 10^decimals; GRIMMER
- *   is for single-item integer data.
+ *   percent, sum, test_p, ratio_ci, two_by_two (events and totals in two groups against a printed
+ *   odds ratio, χ² or p) and power_two_proportions (a stated sample size against two proportions,
+ *   power and alpha). GRIM is informative only when n × items < 10^decimals; GRIMMER is for
+ *   single-item integer data.
  *
  * Results are candidates for a person to check, labelled consistent, inconsistent,
  * decision_error, not_centred or not_informative; nothing here judges the paper.
@@ -105,6 +107,17 @@ export const pValue = {
   F: (f: number, d1: number, d2: number) => f <= 0 ? 1 : incompleteBeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2),
   chi2: (x: number, df: number) => upperGamma(df / 2, x / 2),
 };
+
+const normalCdf = (z: number) => z >= 0 ? 1 - pValue.z(z) / 2 : pValue.z(-z) / 2;
+/** The normal quantile Φ⁻¹(p), by bisection on the upper tail. */
+export function normalQuantile(p: number): number {
+  if (!(p > 0 && p < 1)) throw new RangeError("p must be between 0 and 1");
+  const tail = Math.min(p, 1 - p);
+  let low = 0, high = 40;
+  for (let i = 0; i < 200; i++) { const mid = (low + high) / 2; if (pValue.z(mid) / 2 > tail) low = mid; else high = mid; }
+  const z = (low + high) / 2;
+  return p >= 0.5 ? z : -z;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Numbers as printed.
@@ -256,12 +269,13 @@ export function scanNumbers(document: Obj): { findings: Finding[]; unpairedP: nu
 // ---------------------------------------------------------------------------------------------
 // Calculations the agent asks for.
 
-export const CALCULATIONS = ["grim", "grimmer", "percent", "sum", "test_p", "ratio_ci"] as const;
+export const CALCULATIONS = ["grim", "grimmer", "percent", "sum", "test_p", "ratio_ci", "two_by_two", "power_two_proportions"] as const;
 export type Calculation = { id: string; kind: string; label: string; values: Obj; blocks: string[]; status: Status; computed: string; note: string | null };
 
 const REQUIRED: Record<string, string[]> = {
   grim: ["mean", "n"], grimmer: ["mean", "sd", "n"], percent: ["count", "total", "percent"], sum: ["parts", "total"],
   test_p: ["test", "statistic", "p"], ratio_ci: ["estimate", "lower", "upper"],
+  two_by_two: ["events1", "total1", "events2", "total2"], power_two_proportions: ["percent1", "percent2", "n", "power", "alpha"],
 };
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -305,14 +319,84 @@ export function calculate(document: Obj, request: Obj, id: string): Calculation 
     const op = OP[String(values.comparison ?? "=")];
     if (!op) throw new CorrectableToolInput("comparison must be =, < or >");
     check = checkTest(test, take("statistic", values.statistic), df, { op, p: take("p", values.p) });
-  } else {
+  } else if (kind === "ratio_ci") {
     const op = values.p === undefined ? null : OP[String(values.comparison ?? "=")];
     if (values.p !== undefined && !op) throw new CorrectableToolInput("comparison must be =, < or >");
     check = checkRatio(take("estimate", values.estimate), take("lower", values.lower), take("upper", values.upper),
       values.p === undefined ? null : { op: op!, p: take("p", values.p) });
+  } else if (kind === "two_by_two") {
+    const count = (name: string) => {
+      const p = take(name, values[name]);
+      if (!Number.isInteger(p.value) || p.value < 0) throw new CorrectableToolInput(`${name} must be a whole number`);
+      return p.value;
+    };
+    const [e1, t1, e2, t2] = ["events1", "total1", "events2", "total2"].map(count);
+    if (e1 > t1 || e2 > t2 || !t1 || !t2) throw new CorrectableToolInput("Each group's events must be at most its total, and totals above zero");
+    if (["estimate", "statistic", "p"].every(k => values[k] === undefined))
+      throw new CorrectableToolInput("Give at least one printed value to compare: estimate (an odds ratio), statistic (χ²) or p");
+    const op = OP[String(values.comparison ?? "=")];
+    if (!op) throw new CorrectableToolInput("comparison must be =, < or >");
+    const opt = (name: string) => values[name] === undefined ? undefined : take(name, values[name]);
+    check = twoByTwo(e1, t1, e2, t2, { estimate: opt("estimate"), lower: opt("lower"), upper: opt("upper"), statistic: opt("statistic"),
+      p: values.p === undefined ? undefined : { op, p: take("p", values.p) } });
+  } else {
+    const share = (name: string) => { const p = take(name, values[name]); return p.value < 1 ? p.value : p.value / 100; };
+    const [p1, p2, power, alpha] = ["percent1", "percent2", "power", "alpha"].map(share);
+    const n = take("n", values.n);
+    if (!(p1 > 0 && p1 < 1 && p2 > 0 && p2 < 1 && p1 !== p2)) throw new CorrectableToolInput("percent1 and percent2 must be two different proportions between 0 and 100%");
+    if (!(power > 0 && power < 1 && alpha > 0 && alpha < 1)) throw new CorrectableToolInput("power and alpha must be between 0 and 100% (or 0 and 1)");
+    if (!Number.isInteger(n.value) || n.value < 2) throw new CorrectableToolInput("n must be the whole number per group");
+    check = powerTwoProportions(p1, p2, n.value, power, alpha);
   }
   const label = typeof request.label === "string" ? request.label.replace(/\s+/g, " ").trim().slice(0, 120) : "";
   return { id, kind, label, values: { ...values, ...(kind === "grim" || kind === "grimmer" ? { items } : {}) }, blocks: [...request.blocks], ...check };
+}
+
+/**
+ * A 2×2 table from two groups' events and totals: the odds ratio (group 1 against group 2) with
+ * Woolf's 95% interval, and Pearson's χ² with and without Yates's correction. Printed values agree
+ * when they round from these: the estimate from the odds ratio, the statistic or p from either χ².
+ * A printed interval is compared too, but other interval methods give other bounds, so it is only
+ * noted. An adjusted estimate need not match the crude table, and the note says so.
+ */
+export function twoByTwo(e1: number, t1: number, e2: number, t2: number,
+  printed: { estimate?: Printed; lower?: Printed; upper?: Printed; statistic?: Printed; p?: Reported }): { status: Status; computed: string; note: string | null } {
+  let [a, b, c, d] = [e1, t1 - e1, e2, t2 - e2];
+  const zero = [a, b, c, d].some(x => x === 0);
+  const n = a + b + c + d, margins = (a + b) * (c + d) * (a + c) * (b + d);
+  const chi = margins ? n * (a * d - b * c) ** 2 / margins : 0;
+  const yates = margins ? n * Math.max(0, Math.abs(a * d - b * c) - n / 2) ** 2 / margins : 0;
+  const [pChi, pYates] = [pValue.chi2(chi, 1), pValue.chi2(yates, 1)];
+  if (zero) [a, b, c, d] = [a + 0.5, b + 0.5, c + 0.5, d + 0.5];
+  const or = (a * d) / (b * c), se = Math.sqrt(1 / a + 1 / b + 1 / c + 1 / d);
+  const [low, high] = [Math.exp(Math.log(or) - 1.959964 * se), Math.exp(Math.log(or) + 1.959964 * se)];
+  const near = (x: number, p: Printed) => Math.abs(x - p.value) <= half(p) + EPS;
+  const notes: string[] = [];
+  let bad = false;
+  if (printed.estimate && !near(or, printed.estimate)) { bad = true; notes.push(`printed odds ratio ${printed.estimate.text} is not the table's (an adjusted estimate need not match)`); }
+  if ((printed.lower && !near(low, printed.lower)) || (printed.upper && !near(high, printed.upper)))
+    notes.push("the printed interval differs from Woolf's (other interval methods and adjustment give other bounds)");
+  if (printed.statistic && !near(chi, printed.statistic) && !near(yates, printed.statistic)) { bad = true; notes.push(`printed χ² ${printed.statistic.text} matches neither χ²`); }
+  if (printed.p && !agrees([pChi, pChi], printed.p) && !agrees([pYates, pYates], printed.p)) { bad = true; notes.push(`printed p ${printed.p.op} ${printed.p.p.text} matches neither χ²`); }
+  return { status: bad ? "inconsistent" : "consistent",
+    computed: `OR ${fmt(or)} (95% CI ${fmt(low)}–${fmt(high)}, Woolf${zero ? ", 0.5 added to each cell" : ""}); χ² ${fmt(chi)}, p ${fmt(pChi)}; Yates χ² ${fmt(yates)}, p ${fmt(pYates)}`,
+    note: notes.length ? notes.join("; ") : null };
+}
+
+/**
+ * A stated sample size for comparing two proportions (two-sided, normal approximation without
+ * continuity correction, as R's power.prop.test): the size the stated power needs, and the power
+ * the stated size gives. More per group than needed (an allowance for drop-out) agrees.
+ */
+export function powerTwoProportions(p1: number, p2: number, n: number, power: number, alpha: number): { status: Status; computed: string; note: string | null } {
+  const qu = normalQuantile(1 - alpha / 2), zb = normalQuantile(power), diff = Math.abs(p1 - p2);
+  const pooled = Math.sqrt((p1 + p2) * (2 - p1 - p2) / 2), apart = Math.sqrt(p1 * (1 - p1) + p2 * (1 - p2));
+  const needed = ((qu * pooled + zb * apart) / diff) ** 2;
+  const achieved = normalCdf((Math.sqrt(n) * diff - qu * pooled) / apart);
+  const percent = (x: number) => `${Number((x * 100).toFixed(1))}%`;
+  return { status: n >= Math.ceil(needed) ? "consistent" : "inconsistent",
+    computed: `needs ${Math.ceil(needed)} per group for ${percent(power)} power; ${n} per group gives ${percent(achieved)}`,
+    note: n >= Math.ceil(needed) ? null : "normal approximation without continuity correction; other methods need more" };
 }
 
 /** GRIM: some whole total over n × items must round to the printed mean. */

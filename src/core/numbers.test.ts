@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CorrectableToolInput } from "./errors.ts";
-import { calculate, grim, grimmer, pValue, printed, scanNumbers } from "./numbers.ts";
+import { calculate, grim, grimmer, normalQuantile, pValue, powerTwoProportions, printed, scanNumbers, twoByTwo } from "./numbers.ts";
 
 const close = (actual: number, expected: number, label: string) =>
   assert.ok(Math.abs(actual - expected) <= Math.max(1e-10, Math.abs(expected) * 1e-8), `${label}: ${actual} vs ${expected}`);
@@ -82,4 +82,35 @@ test("a requested calculation takes values only as printed in the named blocks",
   fails({ kind: "grim", values: { mean: "3.48", n: "15" }, blocks: ["seg-00077"] }, /Name the blocks/);
   fails({ kind: "mean", values: {}, blocks: ["seg-00001"] }, /Unknown calculation mean/);
   fails({ kind: "test_p", values: { test: "F", statistic: "3.48", df: ["15"], p: "1.10" }, blocks: ["seg-00001"] }, /F needs df with two values/);
+});
+
+test("a 2×2 table and a two-proportion sample size match R (chisq.test, power.prop.test)", () => {
+  close(normalQuantile(0.975), 1.959963984540054, "z .975");
+  close(normalQuantile(0.8), 0.8416212335729143, "z .8");
+  close(normalQuantile(0.005), -2.5758293035489, "z .005");
+  const crude = twoByTwo(11, 60, 18, 60, { estimate: printed("0.51")!, lower: printed("0.27")!, upper: printed("0.96")!, statistic: printed("2.31")!,
+    p: { op: "=", p: printed(".13")! } });
+  assert.equal(crude.computed, "OR 0.524 (95% CI 0.223–1.23, Woolf); χ² 2.23, p 0.136; Yates χ² 1.64, p 0.201");
+  assert.equal(crude.status, "inconsistent");
+  assert.equal(crude.note, "printed odds ratio 0.51 is not the table's (an adjusted estimate need not match); the printed interval differs from Woolf's "
+    + "(other interval methods and adjustment give other bounds); printed χ² 2.31 matches neither χ²; printed p = .13 matches neither χ²");
+  assert.equal(twoByTwo(11, 60, 18, 60, { statistic: printed("2.23")! }).status, "consistent");
+  assert.equal(twoByTwo(11, 60, 18, 60, { statistic: printed("1.64")!, p: { op: "=", p: printed(".20")! } }).status, "consistent", "Yates");
+  assert.equal(twoByTwo(0, 10, 5, 10, { p: { op: "<", p: printed(".05")! } }).computed.includes("0.5 added to each cell"), true);
+  assert.deepEqual(powerTwoProportions(0.30, 0.12, 60, 0.8, 0.05),
+    { status: "inconsistent", computed: "needs 80 per group for 80% power; 60 per group gives 68.2%", note: "normal approximation without continuity correction; other methods need more" });
+  assert.equal(powerTwoProportions(0.5, 0.3, 176, 0.9, 0.01).status, "inconsistent", "R: 176.06 per group");
+  assert.equal(powerTwoProportions(0.5, 0.3, 177, 0.9, 0.01).status, "consistent");
+});
+
+test("the new calculations take their numbers as printed", () => {
+  const d = doc(["Assuming 30% missed visits with usual care and 12% with reminders, 60 participants per group gave 80% power at a two-sided alpha of 0.05.",
+    "At six months, 11/60 (18%) and 18/60 (30%) had missed a visit (OR 0.51, 95% CI 0.27–0.96; χ2(1) = 2.31, p = .13)."]);
+  const power = calculate(d, { kind: "power_two_proportions", values: { percent1: "30", percent2: "12", n: "60", power: "80", alpha: "0.05" }, blocks: ["seg-00001"] }, "C1");
+  assert.equal(power.computed, "needs 80 per group for 80% power; 60 per group gives 68.2%");
+  const table = calculate(d, { kind: "two_by_two", values: { events1: "11", total1: "60", events2: "18", total2: "60", statistic: "2.31", p: ".13" },
+    blocks: ["seg-00002"] }, "C2");
+  assert.equal(table.status, "inconsistent");
+  assert.throws(() => calculate(d, { kind: "two_by_two", values: { events1: "11", total1: "60", events2: "18", total2: "60" }, blocks: ["seg-00002"] }, "C3"),
+    (e: unknown) => e instanceof CorrectableToolInput && /at least one printed value to compare/.test(e.message));
 });

@@ -43,6 +43,12 @@ explanation, if any, comes after the summaries, briefly.
    - `sum`: `parts` and `total` (a row or column and its printed total).
    - `test_p`: `test` (`t`, `F`, `chi2`, `r`, `z`), `statistic`, `df`, `p`, `comparison`.
    - `ratio_ci`: `estimate`, `lower`, `upper`, and optionally `p` and `comparison`.
+   - `two_by_two`: `events1`, `total1`, `events2`, `total2` (two groups' counts) and at least one of
+     the printed `estimate` (odds ratio), `statistic` (χ²) or `p`; `lower`, `upper` optional. The
+     server computes the crude odds ratio with its interval and χ² with and without Yates's
+     correction; an adjusted estimate need not match the crude table.
+   - `power_two_proportions`: `percent1`, `percent2`, `n` (per group), `power`, `alpha`, as the
+     sample-size statement prints them.
    A refused call says what to fix (usually a value not printed as given); fix it and call again.
 4. `numbers_check` again returns `summary`. Show it to the user exactly as returned; the details
    are in `numbers/report.md`.
