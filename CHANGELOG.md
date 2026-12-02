@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-02)
 
 The first release. The review kernels of ReviewTab (a desktop reviewer-support app, discontinued
 at 0.1.3) as an agent plugin: one local MCP server and skills for Claude Code, Codex, pi, Hermes,
