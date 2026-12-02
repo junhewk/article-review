@@ -23,20 +23,24 @@ export function citationChecks(document: Obj, supplied: Obj | null = null): Obj 
       const title = normalized(candidate.title ?? ""), actualDoi = doi(candidate.doi), year = yearOf(candidate.published);
       const titleMatch = Boolean(title && text.includes(title));
       const doiMatch = Boolean(actualDoi && expected.includes(actualDoi));
-      const authorOverlap = (candidate.authors ?? []).some((name: string) => {
+      const named = (name: string) => {
         const words = name.trim().split(/\s+/); const family = normalized(words.at(-1) ?? "");
         return Boolean(family && text.split(" ").includes(family));
-      });
+      };
+      const authorOverlap = (candidate.authors ?? []).some(named);
+      // A record led by someone the entry does not name (a book review lists its reviewer first) is not the cited work as it stands.
+      const firstAuthorNamed = !candidate.authors?.length || named(candidate.authors[0]);
       const yearMatch = Boolean(year && new RegExp(`(?<![0-9])${year}(?![0-9])`).test(entry.text));
       const recordFound = titleMatch && (expected.length ? doiMatch : authorOverlap && yearMatch);
-      const fieldDifferences = [...(candidate.authors?.length && !authorOverlap ? ["author_name"] : []), ...(year && !yearMatch ? ["year"] : [])];
+      const fieldDifferences = [...(candidate.authors?.length && !authorOverlap ? ["author_name"] : authorOverlap && !firstAuthorNamed ? ["first_author"] : []),
+        ...(year && !yearMatch ? ["year"] : [])];
       const matched = !entry.boundaryUnverified && recordFound && !fieldDifferences.length;
       return { lookupId: lookup.id, provider: lookup.provider, url: lookup.url, key: candidate.key,
         title: candidate.title ?? null, doi: actualDoi || null, authors: candidate.authors ?? [], year: year || null,
         notices: candidate.notices ?? [],
         status: matched ? "matching_record" : doiMatch || recordFound ? "metadata_difference" : "candidate_only",
         recordFound, fieldDifferences,
-        fieldChecks: { titleExcerptMatch: titleMatch, doiMatch, authorNameOverlap: authorOverlap, yearMentionMatch: yearMatch },
+        fieldChecks: { titleExcerptMatch: titleMatch, doiMatch, authorNameOverlap: authorOverlap, firstAuthorNamed, yearMentionMatch: yearMatch },
         verifiedFields: matched && doiMatch ? ["doi", "title"] : [],
         unverifiedFields: ["complete_author_list", "publication_version", "source_content", "citation_support"],
       };

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CorrectableToolInput } from "./errors.ts";
-import { GUIDELINES, checklistItems, recordItem } from "./checklists.ts";
+import { GUIDELINES, checklistItems, locate, recordItem } from "./checklists.ts";
 import { readSourceGroup, sourceReadingGroups, startSourceReading } from "./source-reading.ts";
 
 test("each checklist keeps the official item numbering; declarations fill what the guideline lacks", () => {
@@ -33,9 +33,18 @@ test("found needs issued selections (an excerpt must be copied exactly); the oth
   assert.equal(record({ item: "8", status: "not_found", note: "Searched the methods and acknowledgements." }).note, "Searched the methods and acknowledgements.");
   const fails = (input: object, message: RegExp) => assert.throws(() => record(input),
     (e: unknown) => e instanceof CorrectableToolInput && message.test(e.message));
-  fails({ item: "2", status: "found", evidence: [{ selection: s1, excerpt: "registered in ISRCTN" }] }, /copied exactly/);
+  fails({ item: "2", status: "found", evidence: [{ selection: s1, excerpt: "registered in ISRCTN" }] }, /must be copied from that selection/);
   fails({ item: "2", status: "found", evidence: [{ selection: "s99" }] }, /checklist_read issued/);
   fails({ item: "2", status: "found" }, /needs evidence/);
   fails({ item: "8", status: "not_found" }, /where you looked/);
   fails({ item: "99", status: "not_found", note: "x" }, /Unknown item 99 in CONSORT 2025/);
+});
+
+test("an excerpt retyped with other case, dashes, quotes or spacing is found, and the source's own text is kept", () => {
+  const text = "Results: OR 0.51 (95% CI 0.27–0.96), the “primary”  outcome.";
+  assert.equal(locate(text, "OR 0.51 (95% CI 0.27-0.96)"), "OR 0.51 (95% CI 0.27–0.96)");
+  assert.equal(locate(text, 'the "primary" outcome'), "the “primary”  outcome");
+  assert.equal(locate(text, "results: or 0.51"), "Results: OR 0.51", "case is ignored; the source's case is kept");
+  assert.equal(locate(text, "OR 0.52"), null);
+  assert.equal(locate(text, " "), null);
 });

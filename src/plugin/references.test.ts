@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { setLookupFetch, type Fetch } from "../core/reference-review.ts";
 import { ToolError } from "./common.ts";
-import { allowedUrl } from "./network.ts";
+import { allowedUrl, politeFetch } from "./network.ts";
 import { Server } from "./server.ts";
 
 const MANUSCRIPT = [
@@ -111,9 +111,42 @@ test("a lookup fetches the exact URL built from the entry, can be repeated, and 
   assert.match((await rejected(server.call("references_lookup", { work_dir, reference_id: "ref-0001", provider: "pubmed" }))).error, /\$\.provider/);
 });
 
+test("a record led by an author the entry does not name (a book review) is a field difference, not a match", async t => {
+  const { file, server } = setup(t);
+  const { work_dir } = await server.call("open_source", { path: file });
+  setLookupFetch((async () => new Response(JSON.stringify({ message: { DOI: "10.1234/test-one", title: ["Road markings"],
+    author: [{ given: "Geoffrey", family: "McNicoll" }, { given: "J", family: "Smith" }], published: { "date-parts": [[2020]] } } }),
+    { status: 200, headers: { "content-type": "application/json" } })) as unknown as Fetch);
+  t.after(() => setLookupFetch(refuse));
+  const lookup = await server.call("references_lookup", { work_dir, reference_id: "ref-0001" });
+  assert.equal(lookup.entryStatus, "metadata_difference");
+  const report = await server.call("references_check", { work_dir });
+  assert.match(report.summary, /- R1 field difference \(first author\): Smith J\. Road markings/);
+});
+
 test("the network guard admits only HTTPS to the fixed scholarly hosts", () => {
   assert.ok(allowedUrl("https://api.crossref.org/works/10.1234%2Fx"));
   assert.ok(allowedUrl("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed"));
   for (const url of ["http://api.crossref.org/works/x", "https://example.org/x", "https://api.crossref.org.evil.test/x",
     "https://127.0.0.1/private", "file:///etc/passwd", "not a url"]) assert.equal(allowedUrl(url), false, url);
+});
+
+test("requests to one host go one at a time; a 429 is retried once after the wait Retry-After asks", async () => {
+  let active = 0, most = 0;
+  const calls: string[] = [], waits: number[] = [];
+  const answers = new Map<string, number[]>([["https://api.crossref.org/a", [429, 200]], ["https://api.crossref.org/b", [429, 429]]]);
+  const inner = (async (url: string) => {
+    calls.push(url); active++; most = Math.max(most, active);
+    await new Promise(r => setTimeout(r, 5));
+    active--;
+    const status = answers.get(url)?.shift() ?? 200;
+    return new Response("{}", { status, headers: status === 429 ? { "retry-after": "3" } : {} });
+  }) as unknown as typeof fetch;
+  const polite = politeFetch(inner, async ms => { waits.push(ms); });
+  const statuses = await Promise.all(["a", "b", "c"].map(x => polite(`https://api.crossref.org/${x}`).then(r => r.status)));
+  assert.deepEqual(statuses, [200, 429, 200], "one retry only");
+  assert.equal(most, 1, "never two at once to the same host");
+  assert.deepEqual(waits, [3000, 3000]);
+  assert.deepEqual(calls, ["https://api.crossref.org/a", "https://api.crossref.org/a", "https://api.crossref.org/b",
+    "https://api.crossref.org/b", "https://api.crossref.org/c"]);
 });

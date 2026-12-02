@@ -7,7 +7,7 @@ description: Check a local manuscript against a reporting guideline (보고 지�
 
 The article-review tools map each item of a reporting guideline to where the source reports it.
 An item is recorded as **found** (with passages the reading tools issued, optionally narrowed to an
-exact excerpt), **not found** (with where you looked) or **not applicable** (with why). The server
+excerpt), **not found** (with where you looked) or **not applicable** (with why). The server
 checks every passage against the source; it does not judge whether the reporting is adequate.
 
 Item topics and "look for" lines are short wording written for this tool, not the official
@@ -41,8 +41,9 @@ same value to every call, `open_source` included.
    and then `checklist_read` with that `block`. Only selections from `checklist_read` count as
    evidence.
 4. `checklist_record` for each item:
-   - `found`: `evidence` with the selection IDs, each with an `excerpt` copied exactly from it when
-     only part of the passage reports the item;
+   - `found`: `evidence` with the selection IDs, each with an `excerpt` copied from it when only
+     part of the passage reports the item (case, dash and quote forms may differ; the server keeps
+     the source's own text);
    - `not_found`: a `note` saying where you looked;
    - `not_applicable`: a `note` saying why (for example, no blinding in an open-label trial still
      needs reporting, so it is not "not applicable").

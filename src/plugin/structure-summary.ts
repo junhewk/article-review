@@ -13,6 +13,7 @@ const LABELS = {
     more: (n: number) => `외 ${n}개`,
     abstract: "초록", noAbstract: "초록 표시 없음: 전부 본문으로 읽습니다",
     notes: (n: number) => `각주 ${n}개`, references: "참고문헌", noReferences: "참고문헌 찾지 못함",
+    referencesInNotes: "참고문헌 목록 없음 (인용 문헌은 각주에서 읽음)",
     entries: (n: number) => `블록 ${n}개`, excluded: "제외", furniture: (n: number) => `머리말·꼬리말·쪽 번호 ${n}개`,
     agentExcluded: (n: number) => `에이전트가 뺀 블록 ${n}개`,
     fix: "틀린 곳은 source_structure로 고칠 수 있습니다. 블록별 판정",
@@ -29,6 +30,7 @@ const LABELS = {
     more: (n: number) => `${n} more`,
     abstract: "Abstract", noAbstract: "No abstract label: everything is read as body",
     notes: (n: number) => `${n} note${n === 1 ? "" : "s"}`, references: "Bibliography", noReferences: "Bibliography not found",
+    referencesInNotes: "No bibliography list (cited works are read from the notes)",
     entries: (n: number) => `${n} block${n === 1 ? "" : "s"}`, excluded: "Left out", furniture: (n: number) => `${n} running head${n === 1 ? "" : "s"}, footers and page numbers`,
     agentExcluded: (n: number) => `${n} block${n === 1 ? "" : "s"} the agent left out`,
     fix: "If any of this is wrong, correct it with source_structure. Block by block",
@@ -86,7 +88,7 @@ export function summary(structure: Structure, document: Obj, source: Source, lan
         : `- ${t.noAbstract}`,
       notes.length ? `- ${t.notes(notes.length)} (${bases(notes, t.noteBasis, r => r.sectionBasis)})` : null,
       first ? `- ${t.references}: ${t.from(first.segmentId)}, ${t.entries(references.length)} (${bases(references, t.basis, r => r.sectionBasis)})`
-        : `- ${t.noReferences}`,
+        : roles.some((r, i) => r.section === "notes" && ["footnote", "endnote"].includes(segments[i].kind)) ? `- ${t.referencesInNotes}` : `- ${t.noReferences}`,
       furniture || dropped ? `- ${t.excluded}: ${[furniture ? t.furniture(furniture) : null, dropped ? t.agentExcluded(dropped) : null].filter(Boolean).join(", ")}` : null,
     ],
     `${t.fix}: ${path}`);

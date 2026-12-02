@@ -279,10 +279,37 @@ export const STATUSES = ["found", "not_found", "not_applicable"] as const;
 export type Evidence = { selectionId: string; blockId: string; locator: string; quote: string };
 export type ItemRecord = { item: string; status: (typeof STATUSES)[number]; evidence: Evidence[]; note: string; version: number };
 
+/** What a model retypes differently: case, dashes, quotes and spaces. One source character, one token. */
+const fold = (c: string) => /[‐‑‒–—―−]/.test(c) ? "-" : /[‘’‚‛′`]/.test(c) ? "'" : /[“”„‟″]/.test(c) ? '"' : /\s/.test(c) ? " " : c.toLowerCase();
+function tokens(text: string) {
+  const chars = [...text], folded: string[] = [], at: number[] = [];
+  chars.forEach((c, i) => {
+    const f = fold(c);
+    if (f === " " && folded.at(-1) === " ") return;
+    folded.push(f); at.push(i);
+  });
+  return { chars, folded, at };
+}
+/**
+ * The excerpt as it stands in the text: matched ignoring case, dash and quote forms and runs of
+ * spaces, then returned as the source's own characters, so a stored quote is always exact. The
+ * first occurrence counts; null when there is none.
+ */
+export function locate(text: string, excerpt: string): string | null {
+  const source = tokens(text), want = tokens(excerpt.trim()).folded;
+  if (!want.length) return null;
+  outer: for (let i = 0; i + want.length <= source.folded.length; i++) {
+    for (let j = 0; j < want.length; j++) if (source.folded[i + j] !== want[j]) continue outer;
+    return source.chars.slice(source.at[i], source.at[i + want.length - 1] + 1).join("");
+  }
+  return null;
+}
+
 /**
  * One item's record. found needs passages: selectors issued by the reading tools in this task, each
  * optionally narrowed to an excerpt copied exactly from it. not_found says where the agent looked;
  * not_applicable says why. Recording an item again replaces its record (the version counts).
+ * An excerpt is matched ignoring case, dash and quote forms and spacing; the quote kept is the source's text.
  */
 export function recordItem(document: Obj, reading: SourceReadingState, guideline: Guideline, previous: ItemRecord | undefined, input: Obj): ItemRecord {
   const item = checklistItems(guideline).find(i => i.id === input.item);
@@ -298,9 +325,9 @@ export function recordItem(document: Obj, reading: SourceReadingState, guideline
   catch { throw new CorrectableToolInput("Use selection IDs that checklist_read issued in this checklist, each once"); }
   const evidence = selections.map((s, i) => {
     const excerpt = typeof given[i].excerpt === "string" ? given[i].excerpt.trim() : "";
-    if (excerpt && !s.quote.includes(excerpt))
-      throw new CorrectableToolInput(`The excerpt for ${s.selectionId} must be copied exactly from that selection's text`);
-    return { selectionId: s.selectionId, blockId: s.blockId, locator: s.locator, quote: excerpt || s.quote };
+    const quote = excerpt ? locate(s.quote, excerpt) : s.quote;
+    if (quote === null) throw new CorrectableToolInput(`The excerpt for ${s.selectionId} must be copied from that selection's text`);
+    return { selectionId: s.selectionId, blockId: s.blockId, locator: s.locator, quote };
   });
   return { item: item.id, status: input.status, evidence, note, version: (previous?.version ?? 0) + 1 };
 }

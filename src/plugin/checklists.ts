@@ -45,7 +45,8 @@ export class ChecklistModule implements Module {
     }, {
       name: "checklist_record",
       description: "Record one item: found (evidence: selection IDs from checklist_read, each optionally with an excerpt copied "
-        + "exactly from it), not_found (note: where you looked) or not_applicable (note: why). Recording an item again replaces it.",
+        + "from it; case, dash and quote forms may differ, and the source's own text is kept), not_found (note: where you looked) "
+        + "or not_applicable (note: why). Recording an item again replaces it.",
       inputSchema: object({ checklist_dir: CHECKLIST, item: ID("The item ID, such as 12a or D2."),
         status: { type: "string", enum: [...STATUSES] },
         evidence: { type: "array", maxItems: 8, items: object({ selection: ID("A selectionId from checklist_read."),

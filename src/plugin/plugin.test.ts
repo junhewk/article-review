@@ -123,6 +123,7 @@ test("DOC, HWP and HWPX sources open through their readers", async t => {
     fs.writeFileSync(path.join(root, name), bytes);
     const opened = await server.call("open_source", { path: path.join(root, name) });
     assert.equal(opened.source.format, format, name);
+    if (format === "doc") assert.match(opened.summary, /\n- No bibliography list \(cited works are read from the notes\)\n/, "the DOC fixture cites in footnotes");
     assert.ok(opened.source.blocks > 0, name);
     const started = await server.call("draft_start", { work_dir: opened.work_dir });
     const outline = await server.call("draft_outline", { draft_dir: started.draft_dir, after: null });
@@ -304,7 +305,7 @@ test("a reporting checklist records items as found with issued passages, or not 
     evidence: [{ selection, excerpt: "registered at ISRCTN12345678 on 1 May 2024" }] });
   await server.call("checklist_record", { checklist_dir: start.checklist_dir, item: "8", status: "not_found", note: "Searched the methods and acknowledgements." });
   assert.match((await rejected(server.call("checklist_record", { checklist_dir: start.checklist_dir, item: "2", status: "found",
-    evidence: [{ selection, excerpt: "registered in May" }] }))).error, /copied exactly/);
+    evidence: [{ selection, excerpt: "registered in May" }] }))).error, /must be copied from that selection/);
   const status = await server.call("checklist_status", { checklist_dir: start.checklist_dir });
   assert.equal(status.summary, ["**Reporting checklist: CONSORT 2025** (44 items · found 1 · not found 1 · not applicable 0 · not yet recorded 42)", "",
     "- 8 Patient and public involvement → not found (Searched the methods and acknowledgements.)",
