@@ -19,7 +19,7 @@ test("each checklist keeps the official item numbering; declarations fill what t
   assert.equal(declarations("coreq").length, 6);
 });
 
-test("found needs issued selections (an excerpt must be copied exactly); the others need a note", () => {
+test("found needs issued selections (an excerpt must be in the selection); the others need a note", () => {
   const document = { sha256: "synthetic-checklist", segments: [
     { segment_id: "seg-00001", locator: "p:1", kind: "paragraph", text: "The trial was registered at ISRCTN12345678 on 1 May 2024." },
     { segment_id: "seg-00002", locator: "p:2", kind: "paragraph", text: "The ethics committee approved the protocol." }] };

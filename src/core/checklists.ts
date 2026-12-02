@@ -307,7 +307,7 @@ export function locate(text: string, excerpt: string): string | null {
 
 /**
  * One item's record. found needs passages: selectors issued by the reading tools in this task, each
- * optionally narrowed to an excerpt copied exactly from it. not_found says where the agent looked;
+ * optionally narrowed to an excerpt copied from it. not_found says where the agent looked;
  * not_applicable says why. Recording an item again replaces its record (the version counts).
  * An excerpt is matched ignoring case, dash and quote forms and spacing; the quote kept is the source's text.
  */
