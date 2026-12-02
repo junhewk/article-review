@@ -1,7 +1,9 @@
 name: release
 
 # Push a tag vX.Y.Z (after `pnpm version:set X.Y.Z` and a commit) to publish that version to npm
-# with provenance and create the GitHub release. Needs the NPM_TOKEN repository secret.
+# and create the GitHub release. Publishing uses npm trusted publishing (OIDC): the package's
+# trusted publisher names this repository and release.yml, so no token is stored. Provenance is
+# attached automatically.
 on:
   push:
     tags: ["v*"]
@@ -20,16 +22,17 @@ jobs:
           node-version: 22
           # v5 would cache through the packageManager field's pnpm, which corepack enables only in the next step.
           package-manager-cache: false
-          registry-url: https://registry.npmjs.org
+          # No registry-url: it writes an .npmrc token line, which can win over OIDC. npm publishes to
+          # registry.npmjs.org by default.
+      # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
+      - run: npm install -g npm@11
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - name: The tag matches the package version
         run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - run: pnpm typecheck
       - run: pnpm test
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm publish --access public
       - run: gh release create "$GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

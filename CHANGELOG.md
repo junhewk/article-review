@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (unreleased)
+
+- Releases are published through npm trusted publishing (OIDC) with provenance; no npm token is
+  stored in the repository.
+- `version:set` also updates the server command pinned in the README.
+
 ## 0.1.0 (2026-12-02)
 
 The first release. The review kernels of ReviewTab (a desktop reviewer-support app, discontinued

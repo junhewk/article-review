@@ -330,9 +330,9 @@ and its `skills/` are the skills every agent receives.
 **Releasing:**
 
 1. `corepack pnpm version:set X.Y.Z` updates package.json and every pinned `article-review@X.Y.Z`.
-2. Commit, then tag and push `vX.Y.Z`.
-3. The release workflow tests the build, publishes to npm with provenance (the `NPM_TOKEN`
-   secret) and creates the GitHub release.
+2. Date the version's entry in CHANGELOG.md and commit, then tag and push `vX.Y.Z`.
+3. The release workflow tests the build, publishes to npm through npm trusted publishing (OIDC,
+   with provenance; no token is stored) and creates the GitHub release.
 
 ## Origin and licence
 

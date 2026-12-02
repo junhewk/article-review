@@ -1,6 +1,7 @@
 /**
  * Set the release version everywhere it is pinned:  pnpm version:set 0.2.0
- * package.json, both plugin manifests, and the npx pins the Claude Code and Codex plugins launch.
+ * package.json, both plugin manifests, the npx pins the Claude Code and Codex plugins launch, and
+ * the README's server command.
  * src/plugin/release.test.ts fails if any of them disagree.
  */
 import fs from "node:fs";
@@ -28,3 +29,6 @@ edit("plugins/article-review/.codex-plugin/plugin.json", data => { data.version 
 edit("plugins/article-review/.codex-plugin/mcp.json", data => {
   data.mcpServers["article-review"].args = pin(data.mcpServers["article-review"].args);
 });
+const readme = path.join(repo, "README.md");
+fs.writeFileSync(readme, fs.readFileSync(readme, "utf8").replace(/article-review@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g, `article-review@${version}`));
+console.log(`README.md: ${version}`);

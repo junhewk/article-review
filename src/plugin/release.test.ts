@@ -21,6 +21,8 @@ test("every manifest pins the package's own version for npx", () => {
   assert.equal(codex.version, version);
   assert.deepEqual(claude.mcpServers["article-review"].args, pin);
   assert.deepEqual(json("plugins/article-review/.codex-plugin/mcp.json").mcpServers["article-review"].args, pin);
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8").match(/article-review@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g) ?? [];
+  assert.ok(readme.length && readme.every(p => p === `article-review@${version}`), "README pins the package's version");
 });
 
 test("both marketplaces point at the plugin folder, which carries every skill", () => {
