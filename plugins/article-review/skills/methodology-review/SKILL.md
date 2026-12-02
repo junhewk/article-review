@@ -10,7 +10,7 @@ Each attempt first freezes a source-bound reconstruction of the unit's methods
 (`save_method_reconstruction`); criticism must rest on facts in that reconstruction. The review
 itself has no calculator, data replay or fetching of cited papers; to recompute reported
 statistics, use the numbers check (`numbers_check`, `numbers_calculate`, skill `numbers-check`),
-and for a reporting guideline the checklist tools.
+and for a reporting guideline the checklist tools (skill `reporting-checklist`).
 
 ## Workflow
 

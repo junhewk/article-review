@@ -6,6 +6,7 @@ import { ReferencesModule } from "./references.ts";
 import { PassageModule } from "./passages.ts";
 import { CitationsModule } from "./citations.ts";
 import { NumbersModule } from "./numbers.ts";
+import { ChecklistModule } from "./checklists.ts";
 import { packageVersion } from "./package.ts";
 
 export const SERVER_NAME = "article-review";
@@ -19,7 +20,7 @@ export class Server {
 
   constructor(options: { cwd?: string; clock?: () => string } = {}) {
     this.workspace = new Workspace(options);
-    this.modules = [this.workspace, new ArgumentModule(this.workspace), new PassageModule(this.workspace), new ReferencesModule(this.workspace), new CitationsModule(this.workspace), new NumbersModule(this.workspace)];
+    this.modules = [this.workspace, new ArgumentModule(this.workspace), new PassageModule(this.workspace), new ReferencesModule(this.workspace), new CitationsModule(this.workspace), new NumbersModule(this.workspace), new ChecklistModule(this.workspace)];
     for (const module of this.modules) for (const tool of module.tools()) {
       if (this.routes.has(tool.name)) throw new Error(`duplicate tool ${tool.name}`);
       this.routes.set(tool.name, module);

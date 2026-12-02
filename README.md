@@ -7,7 +7,8 @@ local file:
 - an argument reconstruction;
 - section and methodology review;
 - reference and citation checks;
-- a numbers check that recomputes reported statistics.
+- a numbers check that recomputes reported statistics;
+- reporting-guideline checklists (CONSORT 2025, PRISMA 2020, STROBE, PRISMA-ScR, COREQ, SRQR).
 
 Every quotation it saves comes from passages the tools actually delivered; the server fills in the
 exact source text.
@@ -49,6 +50,7 @@ Ask in your own words and give the file's absolute path. For example:
 - "Check the references in /abs/path/manuscript.hwpx, then look up the ones without a DOI."
 - "Check whether the citations in /abs/path/paper.pdf say what the cited works say."
 - "Check the statistics and the tables in /abs/path/paper.pdf."
+- "Go through CONSORT for /abs/path/trial.docx."
 
 Results are in English by default. Ask in Korean, or ask for Korean, and they are written in Korean.
 
@@ -177,6 +179,24 @@ Means, totals and other table values are checked one by one with numbers_calcula
 Full report (every check, its recomputation and where it is printed): …/numbers/report.md
 ```
 
+**Reporting checklist** (skill `reporting-checklist`). For CONSORT 2025, PRISMA 2020, STROBE,
+PRISMA-ScR, COREQ or SRQR, followed by the declarations the guideline lacks (ethics approval, consent,
+conflicts, funding, data availability, registration), the agent records each item as found (with
+source passages), not found (with where it looked) or not applicable (with why). Item numbers follow
+the official checklists; the item wording is the tool's own short version, so check borderline items
+against the official checklist.
+
+```text
+**Reporting checklist: CONSORT 2025** (44 items · found 38 · not found 3 · not applicable 1 · not yet recorded 2)
+
+- 8 Patient and public involvement → not found (searched methods and acknowledgements)
+- 16b Interim analyses → not found (no interim analysis or stopping rule mentioned)
+- 24b Concomitant care → not found
+(Not found does not mean not reported; check against the official checklist wording.)
+
+Full report (each item's source passages, notes and the guideline's source): …/checklists/consort-2025/report.md
+```
+
 ### Files
 
 `open_source` parses the file and creates one work folder beside it, `<file>.article-review/`:
@@ -191,6 +211,7 @@ paper.pdf.article-review/
   references/                  report.md, report.json, state.json
   citations/                   report.md, state.json, tasks/, responses/
   numbers/                     report.md, state.json
+  checklists/<guideline>/      report.md, session.json
 ```
 
 The `.md` files are for reading. The JSON files are the full records. Running a module again

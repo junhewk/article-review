@@ -14,6 +14,9 @@
     (`update-notices.ts`).
   - Numbers: `numbers.ts` recomputes printed statistics (its own distribution functions, checked
     against R) and the checks the agent requests on values it must show are printed.
+  - Reporting checklists: `checklists.ts` holds six guidelines with their official numbering (read
+    from the official files) and the tool's own short item wording; an item found is bound to
+    selectors the source-reading tools issued.
 - **Readers**: `findings.ts`, `parsers.ts` and `pdf*.ts` (PDF, DOCX, XLSX, Markdown, text), plus
   `src/document-plugins/` (DOC, HWP, HWPX). For a PDF, `pdf-pages.ts` finds running heads,
   footers and page numbers by repetition, notes in small type at the foot of pages, and raised

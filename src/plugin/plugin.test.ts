@@ -289,3 +289,30 @@ test("numbers_check recomputes printed statistics; numbers_calculate takes table
   assert.match(again.summary, /→ p 0\.0358–0\.0366 \(양측\) · 유의성 판단 바뀜/);
   assert.match(fs.readFileSync(report, "utf8"), /^# 수치 점검: paper\.md\n/);
 });
+
+test("a reporting checklist records items as found with issued passages, or not found with where the agent looked", async t => {
+  const { file, server } = setup(t, ["# A synthetic trial", "Participants were randomly assigned. The trial was registered at ISRCTN12345678 on 1 May 2024.",
+    "## Methods", "The ethics committee approved the protocol and every participant gave written consent."].join("\n\n"));
+  const { work_dir } = await server.call("open_source", { path: file });
+  const start = await server.call("checklist_start", { work_dir, guideline: "consort-2025" });
+  assert.equal(start.items.length, 44);
+  assert.deepEqual(start.items.at(-1), { id: "D2", section: "Declarations", topic: "Consent", ask: "Participants' informed consent, or a waiver and its basis" });
+  const found = await server.call("source_search", { work_dir, text: "ISRCTN" });
+  const read = await server.call("checklist_read", { checklist_dir: start.checklist_dir, block: found.matches[0].id, after: null });
+  const selection = read.selections.find((s: any) => s.quote.includes("ISRCTN")).selectionId;
+  await server.call("checklist_record", { checklist_dir: start.checklist_dir, item: "2", status: "found",
+    evidence: [{ selection, excerpt: "registered at ISRCTN12345678 on 1 May 2024" }] });
+  await server.call("checklist_record", { checklist_dir: start.checklist_dir, item: "8", status: "not_found", note: "Searched the methods and acknowledgements." });
+  assert.match((await rejected(server.call("checklist_record", { checklist_dir: start.checklist_dir, item: "2", status: "found",
+    evidence: [{ selection, excerpt: "registered in May" }] }))).error, /copied exactly/);
+  const status = await server.call("checklist_status", { checklist_dir: start.checklist_dir });
+  assert.equal(status.summary, ["**Reporting checklist: CONSORT 2025** (44 items · found 1 · not found 1 · not applicable 0 · not yet recorded 42)", "",
+    "- 8 Patient and public involvement → not found (Searched the methods and acknowledgements.)",
+    "(Not found does not mean not reported; check against the official checklist wording.)", "",
+    `Full report (each item's source passages, notes and the guideline's source): ${status.report}`].join("\n"));
+  const md = fs.readFileSync(status.report, "utf8");
+  assert.match(md, /- \*\*2 Trial registration\*\* \[found\]\n  - Look for: [^\n]+\n  - “registered at ISRCTN12345678 on 1 May 2024” \(heading:A synthetic trial\/lines:3-3\)/);
+  assert.match(md, /Hopewell S, Chan AW, Collins GS, et al\. CONSORT 2025 statement/);
+  const korean = await server.call("checklist_status", { checklist_dir: start.checklist_dir, language: "ko" });
+  assert.match(korean.summary, /^\*\*보고 지침 점검: CONSORT 2025\*\* \(항목 44개 · 찾음 1 · 찾지 못함 1 · 해당 없음 0 · 기록 전 42\)/);
+});
