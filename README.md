@@ -26,7 +26,7 @@ Needs Node 22 or later (the server runs with `npx`). Nothing to build.
 | pi | `npx -y article-review connect pi` |
 | Hermes | `npx -y article-review connect hermes` |
 | DeepSeek Harness | `npx -y article-review connect dsh` |
-| Any other MCP client | server command `npx -y article-review@0.1.0 mcp`; skills in `plugins/article-review/skills/` |
+| Any other MCP client | server command `npx -y article-review@0.1.0 mcp`; skills in `plugins/article-review/skills/`; tools in [docs/tools.md](docs/tools.md) |
 
 The `connect` command is for agents that do not read Claude Code or Codex plugins.
 
@@ -283,6 +283,28 @@ Drafts and proposals for the person using them:
 
 Nothing here certifies an article's logic or science or replaces the reader's judgment.
 
+## Known limits
+
+- **Reading.** Figures and images are not read; tables are read as text. A scanned PDF has no
+  text (there is no OCR). Supplementary files, registrations and protocols are not fetched.
+- **Structure.** Footnotes numbered from 1 again on each page are not split correctly. Endnotes
+  set in body type under a "Notes" heading are read as notes by the reviews but as body by the
+  reference check, and their note numbers in the text are not linked. A bibliography without a
+  heading is found only at the end of the text or just before an appendix, with at least five
+  entries.
+- **References.** A record matches on title, DOI, author and year; a note that names several works
+  looks up poorly, and books and chapters are thinly indexed. Retractions are known only for
+  entries looked up.
+- **Citation check.** Experimental. It compares only text it can obtain (open full text,
+  abstracts or a PDF you attach).
+- **Numbers check.** It finds common printed forms only; p values are taken as two-tailed and
+  ratio intervals as 95%. GRIM and GRIMMER fit whole-number data only, and power uses the normal
+  approximation.
+- **Checklists.** Item wording is the tool's own short version; "not found" means the agent did
+  not find it.
+- **Reviews and drafts.** Questions, candidates and drafts come from the model running the agent,
+  and their quality depends on it. Long papers take many tool calls.
+
 ## Development
 
 ```sh
@@ -295,8 +317,15 @@ node server/article-review.mjs connect hermes --local   # register this checkout
 
 `src/core/` holds the review kernels and `src/plugin/` the MCP host, the summaries and report files,
 and the `article-review` command. `plugins/article-review/` is the Claude Code and Codex plugin,
-and its `skills/` are the skills every agent receives. See [docs/design.md](docs/design.md) for
-where rules live and how the tests relate to the original Python core.
+and its `skills/` are the skills every agent receives.
+
+- [docs/design.md](docs/design.md): where rules live and how the tests relate to the original
+  Python core.
+- [docs/tools.md](docs/tools.md): every tool and its parameters, written from the server
+  (`corepack pnpm docs:tools`; a test fails when it is out of date).
+- [docs/evaluation.md](docs/evaluation.md): checking a change in an agent's own UI, with a
+  synthetic manuscript whose planted errors are known.
+- [CHANGELOG.md](CHANGELOG.md): what each release changed.
 
 **Releasing:**
 

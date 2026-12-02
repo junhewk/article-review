@@ -49,6 +49,7 @@ does not import from, point at, or change that repository or `../hermes-review`.
 
 - Test a change the way a user meets it: in the agent's own interactive UI (a TUI such as dsh-tui,
   or Claude Code), in a terminal the owner can watch, not through a headless or one-shot mode.
+  [docs/evaluation.md](docs/evaluation.md) has the procedure and the expected results.
 - Use synthetic or public sources. A synthetic manuscript with planted errors shows whether each
   module finds what it should.
 - Judge what reached the user: a summary counts as shown only if it is in the agent's reply.
@@ -72,4 +73,5 @@ does not import from, point at, or change that repository or `../hermes-review`.
 - `connect` edits other agents' config files: keep it to our own entries, back up first, and test
   it with temporary homes (HOME, PI_CODING_AGENT_DIR, HERMES_HOME, DSH_HOME), never the real ones.
 - Checks: `corepack pnpm typecheck`; `corepack pnpm test`; `corepack pnpm build`;
-  `claude plugin validate plugins/article-review`.
+  `claude plugin validate plugins/article-review`. After changing a tool, run
+  `corepack pnpm docs:tools`; after a user-visible change, add a line to CHANGELOG.md.
