@@ -26,6 +26,13 @@ task's contract and the packaged `reference-review` skill govern the tools.
 `language` is `en` unless the user writes in Korean or asks for Korean; then it is `ko`. Pass the
 same value to every call, `open_source` included.
 
+**Showing results.** Every summary a tool returns (`open_source` included) goes at the start of your
+reply, exactly as returned: the same lines and markdown, nothing changed, reordered or left out.
+Your own explanation, if any, comes after the summaries, briefly.
+
+Do not check numbers with your own code or arithmetic; the numbers check (`numbers_check`,
+`numbers_calculate`) does that, and the user can ask for it.
+
 1. `open_source` (show its `summary`; correct a misplaced bibliography or notes with
    `source_structure`), then `citations_start` with `work_dir` and `language`. Keep `citations_dir`.
 2. `citations_status` shows the links, what is prepared or assessed, any open checkpoint, and a

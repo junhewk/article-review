@@ -33,6 +33,13 @@ forcing one.
 `language` is `en` unless the user writes in Korean or asks for Korean; then it is `ko`. Pass the
 same value to every call, `open_source` included.
 
+**Showing results.** Every summary a tool returns (`open_source` included) goes at the start of your
+reply, exactly as returned: the same lines and markdown, nothing changed, reordered or left out.
+Your own explanation, if any, comes after the summaries, briefly.
+
+Do not check numbers with your own code or arithmetic; the numbers check (`numbers_check`,
+`numbers_calculate`) does that, and the user can ask for it.
+
 1. `open_source` with the file's absolute path and `language`; keep `work_dir`. Show its `summary`
    as returned; correct a misplaced abstract or bibliography with `source_structure`.
 2. `checklist_start` with `work_dir`, `guideline` and `language`. Keep `checklist_dir` and the items.

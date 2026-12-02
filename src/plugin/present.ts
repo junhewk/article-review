@@ -23,8 +23,8 @@ export function blocks(...parts: Array<string | Array<string | false | null | un
 export const quoted = (q: Obj) => `“${flat(q?.quote ?? q?.text)}”${q?.locator ? ` (${flat(q.locator)})` : ""}`;
 
 /** What every summary-returning tool tells the agent. */
-export const SHOW = "Show `summary` to the user exactly as written, one line per item; do not rewrite or expand it. "
-  + "Point to the report file for the details.";
+export const SHOW = "Start your reply with `summary`, exactly as written: the same lines and markdown, nothing changed, "
+  + "reordered or left out. Any explanation of your own comes after it, briefly. Point to the report file for the details.";
 
 /** `ref-0012` → `R12`. */
 export const shortRef = (id: unknown) => {

@@ -13,12 +13,20 @@ The article-review tools recompute reported numbers without a model. Two layers:
   ratio estimates (OR, RR, HR) against their confidence intervals and p values.
 - **Requested calculations** (`numbers_calculate`): for numbers the scan cannot pair, mostly in
   tables. You give the values exactly as printed and the blocks they are printed in; the server
-  confirms each value appears there and computes. Do not do the arithmetic yourself.
+  confirms each value appears there and computes.
+
+Do not compute anything yourself: no code, no calculator, no arithmetic of your own offered as a
+check. Every number in your reply comes from these tools. If no calculation kind fits a number,
+say it cannot be checked here.
 
 ## Workflow
 
 `language` is `en` unless the user writes in Korean or asks for Korean; then it is `ko`. Pass the
 same value to every call, `open_source` included.
+
+**Showing results.** Every summary a tool returns (`open_source` included) goes at the start of your
+reply, exactly as returned: the same lines and markdown, nothing changed, reordered or left out.
+Your own explanation, if any, comes after the summaries, briefly.
 
 1. `open_source` with the file's absolute path and `language`; keep `work_dir`. Show its `summary`
    as returned. If the bibliography or notes are misplaced, correct them with `source_structure`.

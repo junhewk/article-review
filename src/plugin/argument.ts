@@ -123,7 +123,8 @@ export class ArgumentModule implements Module {
     this.save(dir, session);
     return { status: session.status, submission: session.submissions,
       summary: screenSummary(result, session.language, outputs.markdown),
-      show: "Show `summary` to the user exactly as written, one line per item; do not rewrite or expand it. Point to outputs.markdown for the full draft.",
+      show: "Start your reply with `summary`, exactly as written: the same lines and markdown, nothing changed, reordered or left out. "
+        + "Any explanation of your own comes after it, briefly. Point to outputs.markdown for the full draft.",
       outputs, coverage: result.coverage ?? null,
       note: "Saved. The draft is provisional and unreviewed. Submitting again replaces these files." };
   }
