@@ -60,8 +60,9 @@ export class Workspace implements Module {
     return [{
       name: "open_source",
       description: "Open a local source file (PDF, DOCX, XLSX, Markdown, text, DOC, HWP or HWPX) and return its work folder, "
-        + "which every other tool takes, and a summary of the structure found (headings, abstract, notes, bibliography, page "
-        + "furniture) to show the user. The folder sits beside the source; opening the same unchanged file again reuses it. "
+        + "which every other tool takes, with a summary of the structure found (headings, abstract, notes, bibliography, page "
+        + "furniture) for when the user asks about it, and check: the parts that rest on inference or corrections. The folder sits "
+        + "beside the source; opening the same unchanged file again reuses it. "
         + "If the file changed, the old folder is kept under a new name and a fresh one is made. Nothing is sent anywhere.",
       inputSchema: { type: "object", additionalProperties: false, required: ["path"], properties: {
         path: DIR("Absolute path to the source file."),

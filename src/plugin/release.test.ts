@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { packageRoot } from "./package.ts";
+import { Server } from "./server.ts";
+import { toolsMarkdown } from "./tools-doc.ts";
 
 const root = packageRoot();
 const json = (file: string) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
@@ -31,4 +33,8 @@ test("both marketplaces point at the plugin folder, which carries every skill", 
     const text = fs.readFileSync(path.join(root, "plugins/article-review/skills", skill, "SKILL.md"), "utf8");
     assert.match(text, new RegExp(`^---\\nname: ${skill}\\ndescription: .+\\n---\\n`), skill);
   }
+});
+
+test("docs/tools.md lists the server's current tools (regenerate with corepack pnpm docs:tools)", () => {
+  assert.equal(fs.readFileSync(path.join(root, "docs", "tools.md"), "utf8"), toolsMarkdown(new Server().tools()));
 });

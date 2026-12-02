@@ -46,7 +46,8 @@
     "test": "node --import tsx --test --test-concurrency=4 \"src/**/*.test.ts\"",
     "build": "node --import tsx scripts/build.mts",
     "prepack": "node --import tsx scripts/build.mts",
-    "version:set": "node --import tsx scripts/version.mts"
+    "version:set": "node --import tsx scripts/version.mts",
+    "docs:tools": "node --import tsx scripts/tools-doc.mts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",
