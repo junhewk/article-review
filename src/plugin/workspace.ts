@@ -18,7 +18,7 @@ import { hwpPlugin } from "../document-plugins/hwp.ts";
 import { hwpxPlugin } from "../document-plugins/hwpx.ts";
 import type { DocumentPlugin } from "../document-plugins/common.ts";
 import { DIR, LANGUAGE, ToolError, message, now, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
-import { SHOW, SHOW_IF_ASKED, type Language } from "./present.ts";
+import { SHOW_CHECK, SHOW_IF_ASKED, type Language } from "./present.ts";
 import { markdown, summary } from "./structure-summary.ts";
 
 const READERS: Record<string, DocumentPlugin> = { ".doc": docPlugin, ".hwp": hwpPlugin, ".hwpx": hwpxPlugin };
@@ -141,10 +141,10 @@ export class Workspace implements Module {
   private summary(dir: string, source: SourceRecord, archived: string | null, language: Language): Obj {
     const document = this.documents.get(dir)!, file = path.join(dir, STRUCTURE_FILE);
     writePrivate(file, markdown(document.structure!, document, source.name, language));
-    // The summary needs the user's eye only when the structure rests on inference or corrections (its warnings).
+    // What rests on inference or corrections (the structure's warnings) reaches the user in every module summary.
     const check = document.structure!.warnings;
     return { work_dir: dir, source, ...(archived ? { archived_previous: archived } : {}),
-      summary: summary(document.structure!, document, source, language, file), show: check.length ? SHOW : SHOW_IF_ASKED,
+      summary: summary(document.structure!, document, source, language, file), show: check.length ? SHOW_CHECK : SHOW_IF_ASKED,
       ...(check.length ? { check } : {}), structure: file,
       next: "If the structure is wrong (a heading missed, the bibliography or notes misplaced), correct it with source_structure, "
         + "using the block IDs in structure.md. Then pass work_dir to a module: draft_start (argument draft), section_start or "

@@ -21,16 +21,17 @@ same value to every call, `open_source` included.
 
 **Showing results.** Every summary a module returns goes at the start of your reply, exactly as
 returned: the same lines and markdown, nothing changed, reordered or left out. `open_source`'s
-summary goes before it only when its `show` asks (when the structure needs checking). Your own
-explanation, if any, comes after the summaries, briefly.
+summary is shown only when the user asks about the source's structure; when part of the structure
+needs checking, the module summaries carry a "Structure to check" line. Your own explanation, if
+any, comes after the summary, briefly.
 
 Do not check numbers with your own code or arithmetic; the numbers check (`numbers_check`,
 `numbers_calculate`) does that, and the user can ask for it.
 
-1. `open_source` with the file's absolute path and `language`; keep `work_dir`. Its `show` says
-   whether to show its `summary`: it asks when the structure needs checking (a bibliography found by
-   its form, PDF notes, an abstract no heading ended, corrections). If the structure is wrong,
-   correct it with `source_structure` (block IDs are in `structure.md`) before going on.
+1. `open_source` with the file's absolute path and `language`; keep `work_dir`. If it returns
+   `check` (a bibliography found by its form, PDF notes, an abstract no heading ended, corrections),
+   look at those parts in `structure.md` and correct them with `source_structure` if wrong before
+   going on.
 2. `references_check` with `work_dir` and `language`. Read `issues` and `entries`
    (each has a `referenceId`, such as `ref-0012`, shown to the user as `R12`).
 3. For the entries worth checking, call `references_lookup`. Calling it again repeats the request,

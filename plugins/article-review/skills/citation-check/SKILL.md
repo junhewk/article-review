@@ -28,14 +28,15 @@ same value to every call, `open_source` included.
 
 **Showing results.** Every summary a module returns goes at the start of your reply, exactly as
 returned: the same lines and markdown, nothing changed, reordered or left out. `open_source`'s
-summary goes before it only when its `show` asks (when the structure needs checking). Your own
-explanation, if any, comes after the summaries, briefly.
+summary is shown only when the user asks about the source's structure; when part of the structure
+needs checking, the module summaries carry a "Structure to check" line. Your own explanation, if
+any, comes after the summary, briefly.
 
 Do not check numbers with your own code or arithmetic; the numbers check (`numbers_check`,
 `numbers_calculate`) does that, and the user can ask for it.
 
-1. `open_source` (show its `summary` if its `show` asks; correct a misplaced bibliography or notes
-   with `source_structure`), then `citations_start` with `work_dir` and `language`. Keep `citations_dir`.
+1. `open_source` (if it returns `check`, correct a misplaced bibliography or notes with
+   `source_structure`), then `citations_start` with `work_dir` and `language`. Keep `citations_dir`.
 2. `citations_status` shows the links, what is prepared or assessed, any open checkpoint, and a
    suggested next step.
 3. `citations_task` opens a stage (`index`, or `prepare`/`assess` with `link_id`). It returns

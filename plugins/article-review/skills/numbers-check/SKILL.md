@@ -26,11 +26,12 @@ same value to every call, `open_source` included.
 
 **Showing results.** Every summary a module returns goes at the start of your reply, exactly as
 returned: the same lines and markdown, nothing changed, reordered or left out. `open_source`'s
-summary goes before it only when its `show` asks (when the structure needs checking). Your own
-explanation, if any, comes after the summaries, briefly.
+summary is shown only when the user asks about the source's structure; when part of the structure
+needs checking, the module summaries carry a "Structure to check" line. Your own explanation, if
+any, comes after the summary, briefly.
 
-1. `open_source` with the file's absolute path and `language`; keep `work_dir`. Show its `summary`
-   if its `show` asks. If the bibliography or notes are misplaced, correct them with `source_structure`.
+1. `open_source` with the file's absolute path and `language`; keep `work_dir`. If it returns
+   `check`, correct a misplaced bibliography or notes with `source_structure`.
 2. `numbers_check` with `work_dir` and `language`.
 3. Find the tables and results the scan cannot pair: `source_search` (for example "Table", "SD",
    "mean", "n =", "%") and `source_read` for the blocks around them. For each check worth making,

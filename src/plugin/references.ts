@@ -10,6 +10,7 @@ import path from "node:path";
 import { citationChecks } from "../core/citation-checks.ts";
 import { referenceChooseIdentity, referenceLookupFetch, referenceLookupPrepare, referenceStart } from "../core/reference-review.ts";
 import { DIR, LANGUAGE, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
+import { withStructure } from "./structure-summary.ts";
 import { SHOW, type Language } from "./present.ts";
 import { markdown, summary } from "./reference-summary.ts";
 import type { Workspace } from "./workspace.ts";
@@ -103,6 +104,6 @@ export class ReferencesModule implements Module {
       entries: report.basic.entries.map((e: Obj) => ({ referenceId: e.referenceId, status: e.status, text: e.text,
         ...(e.boundaryUnverified ? { boundaryUnverified: true } : {}) })),
       limits: [...report.mechanical.limits, ...report.basic.limits],
-      summary: summary(report, language, outputs.markdown), show: SHOW, outputs };
+      summary: withStructure(summary(report, language, outputs.markdown), document, language), show: SHOW, outputs };
   }
 }

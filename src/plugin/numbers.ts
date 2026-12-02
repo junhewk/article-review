@@ -11,6 +11,7 @@ import { report, summary } from "./numbers-summary.ts";
 import { SHOW, type Language } from "./present.ts";
 import { DIR, LANGUAGE, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
 import type { Workspace } from "./workspace.ts";
+import { withStructure } from "./structure-summary.ts";
 
 const WORK = DIR("The work_dir returned by open_source.");
 const VALUE = { type: "string", minLength: 1, maxLength: 40, description: "A number exactly as printed in the named blocks." };
@@ -77,6 +78,6 @@ export class NumbersModule implements Module {
     writeJson(file, state);
     writePrivate(reportPath, report(state, language, source.name));
     return { ...(calculation ? { calculation } : {}), checked: state.scan.findings.length + state.calculations.length,
-      summary: summary(state, language, reportPath), show: SHOW, report: reportPath };
+      summary: withStructure(summary(state, language, reportPath), document, language), show: SHOW, report: reportPath };
   }
 }

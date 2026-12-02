@@ -94,6 +94,34 @@ export function summary(structure: Structure, document: Obj, source: Source, lan
     `${t.fix}: ${path}`);
 }
 
+/**
+ * One line for a module's summary when the structure rests on inference or corrections: what to
+ * check, and where (structure.md). Null when the structure came from the file's own marks and labels.
+ */
+export function structureNote(document: Obj, language: Language): string | null {
+  const structure: Structure | undefined = document.structure;
+  if (!structure?.warnings.length) return null;
+  const ko = language === "ko", roles = structure.roles, reasons: string[] = [];
+  const inferred = roles.find(r => r.section === "references" && r.sectionBasis === "content");
+  if (inferred) reasons.push(ko ? `참고문헌을 항목 형식으로 찾음 (${inferred.segmentId}부터)` : `bibliography found by its entries' form (from ${inferred.segmentId})`);
+  const notes = roles.filter(r => r.section === "notes" && r.sectionBasis === "layout").length;
+  if (notes) reasons.push(ko ? `각주 ${notes}개를 PDF 쪽 아래 작은 글자에서 읽음` : `${notes} notes read from small type at the foot of PDF pages`);
+  if (structure.warnings.some(w => w.startsWith("An abstract label was found")))
+    reasons.push(ko ? "초록 표시 뒤 끝을 알리는 제목이 없어 본문으로 읽음" : "an abstract label no heading ended, read as body");
+  if (structure.corrections.length)
+    reasons.push(ko ? `에이전트 수정 ${structure.corrections.length}건 반영` : `${structure.corrections.length} agent correction${structure.corrections.length === 1 ? "" : "s"} applied`);
+  if (!reasons.length) return null;
+  return `${ko ? "구조 확인 필요" : "Structure to check"}: ${reasons.join("; ")} (structure.md)`;
+}
+
+/** A module's summary with the structure line after its first line, when there is one. */
+export function withStructure(text: string, document: Obj, language: Language): string {
+  const note = structureNote(document, language);
+  if (!note) return text;
+  const parts = text.split("\n\n");
+  return [parts[0], note, ...parts.slice(1)].join("\n\n");
+}
+
 export function markdown(structure: Structure, document: Obj, sourceName: string, language: Language): string {
   const t = LABELS[language], out = [`# ${t.file}: ${flat(sourceName)}`, ""];
   if (structure.warnings.length) out.push(`## ${t.warnings}`, "", ...structure.warnings.map(w => `- ${flat(w)}`), "");

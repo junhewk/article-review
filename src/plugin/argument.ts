@@ -12,6 +12,7 @@ import { backboneContract, backboneStart, backboneTool, BACKBONE_LIMITS, BACKBON
 import { draftMarkdown, screenSummary, type Language } from "./argument-summary.ts";
 import { DIR, LANGUAGE, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
 import type { Workspace } from "./workspace.ts";
+import { withStructure } from "./structure-summary.ts";
 
 export const DRAFT_POLICY = "argument-draft-plugin-2";
 const SESSION = "session.json";
@@ -107,9 +108,9 @@ export class ArgumentModule implements Module {
     };
     const problem = schemaProblem(params, tool.parameters);
     if (problem) throw reject(`Use the declared ${name} schema: ${problem}`);
-    let reply: { state: BackboneState; result: Obj; done: boolean };
+    let reply: { state: BackboneState; result: Obj; done: boolean }, document: Obj;
     try {
-      const { document } = await this.workspace.load(session.workDir);
+      ({ document } = await this.workspace.load(session.workDir));
       reply = backboneTool(document, session.backbone, inner, params, session.language);
     } catch (error) {
       throw reject(message(error), (error as { details?: unknown })?.details);
@@ -122,7 +123,7 @@ export class ArgumentModule implements Module {
     session.submissions++; session.saved = this.workspace.clock();
     this.save(dir, session);
     return { status: session.status, submission: session.submissions,
-      summary: screenSummary(result, session.language, outputs.markdown),
+      summary: withStructure(screenSummary(result, session.language, outputs.markdown), document, session.language),
       show: "Start your reply with `summary`, exactly as written: the same lines and markdown, nothing changed, reordered or left out. "
         + "Any explanation of your own comes after it, briefly. Point to outputs.markdown for the full draft.",
       outputs, coverage: result.coverage ?? null,

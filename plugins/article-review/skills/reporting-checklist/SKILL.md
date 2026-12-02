@@ -35,14 +35,15 @@ same value to every call, `open_source` included.
 
 **Showing results.** Every summary a module returns goes at the start of your reply, exactly as
 returned: the same lines and markdown, nothing changed, reordered or left out. `open_source`'s
-summary goes before it only when its `show` asks (when the structure needs checking). Your own
-explanation, if any, comes after the summaries, briefly.
+summary is shown only when the user asks about the source's structure; when part of the structure
+needs checking, the module summaries carry a "Structure to check" line. Your own explanation, if
+any, comes after the summary, briefly.
 
 Do not check numbers with your own code or arithmetic; the numbers check (`numbers_check`,
 `numbers_calculate`) does that, and the user can ask for it.
 
-1. `open_source` with the file's absolute path and `language`; keep `work_dir`. Show its `summary`
-   if its `show` asks; correct a misplaced abstract or bibliography with `source_structure`.
+1. `open_source` with the file's absolute path and `language`; keep `work_dir`. If it returns
+   `check`, correct a misplaced abstract or bibliography with `source_structure`.
 2. `checklist_start` with `work_dir`, `guideline` and `language`. Keep `checklist_dir` and the items.
 3. For each item, find where it is reported: `checklist_outline` and `checklist_read` group by
    group, or `source_search` for a term (such as "registered", "consent", "blinded", "saturation")

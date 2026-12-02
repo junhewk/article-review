@@ -59,7 +59,7 @@ function draft(ids: string[], statement = "Synthetic substantive claim") {
 test("open_source makes one work folder beside the source, reuses it, and keeps an old one when the file changes", async t => {
   const { root, file, server } = setup(t);
   const first = await server.call("open_source", { path: file });
-  assert.match(first.show, /needs no check: do not show this summary unless the user asks/, "labels and marks only: no need to show it");
+  assert.equal(first.show, "Do not show this summary unless the user asks about the source's structure; start your reply with the module's summary instead.");
   assert.equal(first.check, undefined);
   assert.equal(first.work_dir, path.join(root, "paper.md.article-review"));
   assert.equal(first.source.format, "markdown");
@@ -86,7 +86,7 @@ test("open_source shows the structure it found; source_structure corrects it and
     "## Conclusion", "They should be adopted where conditions match.", ...entries].join("\n\n"));
   const english = await server.call("open_source", { path: file });
   assert.match(english.summary, /^\*\*Source structure\*\* \(MARKDOWN · 9 blocks\)\n/, "English unless Korean is asked for");
-  assert.match(english.show, /^Start your reply with `summary`/, "a bibliography found by its form needs checking: show the summary");
+  assert.match(english.show, /^Parts of the structure rest on inference or corrections \(listed in check\)/);
   assert.deepEqual(english.check, ["No bibliography label was found; the entries from seg-00005 on were taken as the bibliography by their form. Check where it starts."]);
   const opened = await server.call("open_source", { path: file, language: "ko" });
   const structureFile = path.join(opened.work_dir, "structure.md");
@@ -94,11 +94,13 @@ test("open_source shows the structure it found; source_structure corrects it and
     "- 제목 2개: A synthetic clinic note · Conclusion", "- 초록 표시 없음: 전부 본문으로 읽습니다",
     "- 참고문헌: seg-00005부터, 블록 5개 (내용으로 추정, 확인 필요)", "",
     `틀린 곳은 source_structure로 고칠 수 있습니다. 블록별 판정: ${structureFile}`].join("\n"));
-  assert.match(opened.show, /exactly as written/);
+  assert.match(opened.show, /listed in check/);
   assert.match(fs.readFileSync(structureFile, "utf8"), /- seg-00005 · heading:Conclusion\/lines:9-9 · 참고문헌 \(내용으로 추정, 확인 필요\) · Smith J\. Reminders/);
   const references = await server.call("references_check", { work_dir: opened.work_dir, language: "ko" });
   assert.equal(references.referenceCount, 5);
   assert.match(references.summary, /- 참고문헌 제목 없이 항목의 형식으로 찾은 참고문헌입니다\./);
+  assert.equal(references.summary.split("\n\n")[1], "구조 확인 필요: 참고문헌을 항목 형식으로 찾음 (seg-00005부터) (structure.md)",
+    "the structure's caveat rides in the module summary, after its first line");
   const review = await server.call("section_start", { work_dir: opened.work_dir });
   assert.equal(review.units.length, 2);
   // The agent leaves the conclusion out and marks the first entry as body; reviews begun before are kept.

@@ -17,6 +17,7 @@ import { report, summary } from "./citation-summary.ts";
 import { SHOW } from "./present.ts";
 import { DIR, LANGUAGE, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
 import type { Workspace } from "./workspace.ts";
+import { withStructure } from "./structure-summary.ts";
 
 type Meta = { language: "ko" | "en"; workDir: string; job: string | null; jobs: number; tasks: number };
 type Task = { id: string; jobId: string; stage: string; linkId: string | null; artifact: Obj; tools: Obj[] };
@@ -170,7 +171,7 @@ export class CitationsModule implements Module {
     const { meta, state } = this.read(dir);
     const { document, source } = await this.workspace.load(meta.workDir);
     this.save(dir, meta, state, source.name);
-    return { ...this.summary(document, state, meta), summary: summary(state, meta.job, meta.language, this.files(dir).report),
+    return { ...this.summary(document, state, meta), summary: withStructure(summary(state, meta.job, meta.language, this.files(dir).report), document, meta.language),
       show: SHOW, report: this.files(dir).report };
   }
 
@@ -298,6 +299,7 @@ export class CitationsModule implements Module {
     const current = this.summary(document, next, meta);
     meta.job = null;
     this.save(dir, meta, next, source.name);
-    return { ...current, summary: summary(next, jobId, meta.language, this.files(dir).report), show: SHOW, report: this.files(dir).report };
+    return { ...current, summary: withStructure(summary(next, jobId, meta.language, this.files(dir).report), document, meta.language), show: SHOW,
+      report: this.files(dir).report };
   }
 }

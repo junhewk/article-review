@@ -13,6 +13,7 @@ import { progress, report, summary } from "./checklist-summary.ts";
 import { SHOW, type Language } from "./present.ts";
 import { DIR, LANGUAGE, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
 import type { Workspace } from "./workspace.ts";
+import { withStructure } from "./structure-summary.ts";
 
 const object = (properties: Obj, required: string[]) => ({ type: "object", additionalProperties: false, required, properties });
 const CHECKLIST = DIR("The checklist_dir returned by checklist_start.");
@@ -100,7 +101,7 @@ export class ChecklistModule implements Module {
       if (args.language) session.language = args.language;
       save();
       const reportPath = path.join(dir, "report.md");
-      return { ...progress(guideline, session.records), summary: summary(guideline, session.records, session.language, reportPath), show: SHOW, report: reportPath };
+      return { ...progress(guideline, session.records), summary: withStructure(summary(guideline, session.records, session.language, reportPath), document, session.language), show: SHOW, report: reportPath };
     } catch (error) {
       throw error instanceof ToolError ? error : new ToolError(message(error));
     }

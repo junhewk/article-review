@@ -14,6 +14,7 @@ import { latestCandidates, report, summary } from "./passage-summary.ts";
 import { SHOW } from "./present.ts";
 import { DIR, LANGUAGE, ToolError, message, readJson, schemaProblem, writeJson, writePrivate, type Module, type Obj, type Tool } from "./common.ts";
 import type { Workspace } from "./workspace.ts";
+import { withStructure } from "./structure-summary.ts";
 
 type Kind = "section" | "methodology";
 type Review = { kind: Kind; profile: string; language: "ko" | "en"; workDir: string; job: string | null; jobs: number;
@@ -135,7 +136,7 @@ export class PassageModule implements Module {
     const { review, state } = this.read(dir);
     const { document } = await this.workspace.load(review.workDir);
     return { traversal: review.job, units: units(document, state, review),
-      summary: summary(review, state, this.files(dir).report), show: SHOW, report: this.files(dir).report };
+      summary: withStructure(summary(review, state, this.files(dir).report), document, review.language), show: SHOW, report: this.files(dir).report };
   }
 
   private async open(dir: string, unitId: string): Promise<Obj> {
@@ -175,7 +176,7 @@ export class PassageModule implements Module {
     review.job = null;
     this.write(dir, review, next, source.name);
     return { traversal: closed, status, candidates: latestCandidates(next).length,
-      summary: summary(review, next, this.files(dir).report), show: SHOW, report: this.files(dir).report };
+      summary: withStructure(summary(review, next, this.files(dir).report), document, review.language), show: SHOW, report: this.files(dir).report };
   }
 }
 
